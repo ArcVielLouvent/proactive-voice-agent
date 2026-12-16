@@ -1,0 +1,87 @@
+import { PARAMS } from "./params.js";
+
+/**
+ * Kebijakan persetujuan (SRS 3.3.3, FR-APPR). Aksi tulis hanya boleh dieksekusi dari status APPROVED.
+ * R0 baca saja; R1 data internal; R2 kalender pribadi; R3 berdampak ke pihak lain.
+ */
+export type RiskTier = "R0" | "R1" | "R2" | "R3";
+export type Status =
+  | "AWAITING_VOICE"
+  | "AWAITING_POPUP"
+  | "APPROVED"
+  | "EXECUTED"
+  | "REJECTED"
+  | "EXPIRED"
+  | "FAILED";
+export type Channel = "voice" | "popup";
+export type Decision = "approve" | "reject" | "modify" | "ambiguous";
+
+export interface PendingAction {
+  id: string;
+  tier: RiskTier;
+  kind: string;
+  /** teks read-back dibentuk backend dari data aksi (FR-APPR-03) */
+  readback: string;
+  idempotencyKey: string;
+  status: Status;
+  createdAt: number;
+  expiresAt: number;
+  /** pertanyaan ulang bila jawaban ambigu */
+  needsReask?: boolean;
+}
+
+export const requiresApproval = (tier: RiskTier): Channel[] =>
+  tier === "R0" ? [] : tier === "R3" ? ["voice", "popup"] : ["voice"];
+
+export function createPending(p: {
+  id: string; tier: RiskTier; kind: string; readback: string; idempotencyKey: string; now: number;
+}): PendingAction {
+  const steps = requiresApproval(p.tier);
+  const status: Status = steps.length === 0 ? "APPROVED" : "AWAITING_VOICE";
+  return {
+    id: p.id, tier: p.tier, kind: p.kind, readback: p.readback, idempotencyKey: p.idempotencyKey,
+    status, createdAt: p.now, expiresAt: p.now + PARAMS.pendingExpiryMs.voice,
+  };
+}
+
+/** Menerapkan keputusan; jawaban ambigu tidak pernah menyetujui (FR-APPR-04). */
+export function applyDecision(a: PendingAction, channel: Channel, decision: Decision, now: number): PendingAction {
+  if (isTerminal(a.status)) return a;
+  if (now > a.expiresAt) return { ...a, status: "EXPIRED" };
+  if (decision === "ambiguous") return { ...a, needsReask: true };
+  if (decision === "reject") return { ...a, status: "REJECTED" };
+  if (decision === "modify") return { ...a, status: "REJECTED", needsReask: false }; // aksi baru dibuat dari perubahan
+  // approve
+  if (a.status === "AWAITING_VOICE" && channel === "voice") {
+    if (a.tier === "R3") {
+      return { ...a, status: "AWAITING_POPUP", needsReask: false, expiresAt: now + PARAMS.pendingExpiryMs.popup };
+    }
+    return { ...a, status: "APPROVED", needsReask: false };
+  }
+  if (a.status === "AWAITING_POPUP" && channel === "popup") return { ...a, status: "APPROVED", needsReask: false };
+  return a; // kanal tidak sesuai tahap: abaikan
+}
+
+export function isTerminal(s: Status): boolean {
+  return s === "EXECUTED" || s === "REJECTED" || s === "EXPIRED" || s === "FAILED";
+}
+
+/** Gerbang terakhir sebelum adapter tool menulis ke dunia luar (FR-APPR-02). */
+export function assertExecutable(a: PendingAction, now: number): void {
+  if (a.status !== "APPROVED") throw new Error(`Aksi ${a.id} tidak boleh dieksekusi: status ${a.status}`);
+  if (now > a.expiresAt && a.tier !== "R0") {
+    throw new Error(`Aksi ${a.id} kedaluwarsa`);
+  }
+}
+
+/** Idempotensi: kunci yang sama tidak pernah dieksekusi dua kali (BR-08). */
+export class ExecutionLedger {
+  private done = new Set<string>();
+  run<T>(a: PendingAction, now: number, fn: () => T): T | "ALREADY_EXECUTED" {
+    assertExecutable(a, now);
+    if (this.done.has(a.idempotencyKey)) return "ALREADY_EXECUTED";
+    const result = fn();
+    this.done.add(a.idempotencyKey);
+    return result;
+  }
+}
