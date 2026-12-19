@@ -1,4 +1,4 @@
-# Peta jalan (mengacu SRS v1.5, Bagian 1.5 dan Lampiran D)
+# Peta jalan (mengacu SRS v1.6, Bagian 1.5 dan Lampiran D)
 
 Batas waktu: pengumpulan 6 Januari 2027 pukul 23.59 WIB; deployment dan APK aktif sampai 19 Januari 2027.
 
