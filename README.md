@@ -2,7 +2,7 @@
 
 Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, dan menindaklanjuti komitmen pengguna, dengan persetujuan lisan sebelum setiap aksi yang mengubah sesuatu. Entri Tech League 2026 GDGoC IPB, cabang Software Development. Nama produk belum ditetapkan (nama repositori adalah nama kerja).
 
-> **Status: kerangka awal (template kode).** Yang sudah ada dan teruji: inti logika server (61 uji) dan skema PostgreSQL (27 tabel). Yang belum: integrasi Google, model bahasa, aplikasi Android penuh (hanya layar uji cepat). Lihat [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status: kerangka awal (template kode).** Yang sudah ada dan teruji: inti logika server (76 uji) dan skema PostgreSQL (27 tabel). Yang belum: integrasi Google, model bahasa, aplikasi Android penuh (hanya layar uji cepat). Lihat [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## 1. Project header
 
@@ -11,7 +11,8 @@ Spesifikasi lengkap: [docs/SRS_v1.5.pdf](docs/SRS_v1.5.pdf) (SRS-GDGoC-001 v1.5,
 ## 2. Key features
 
 - Proaktif 24/7: pemicu dari email, kalender, dan notifikasi memulai alur tanpa pengguna membuka aplikasi.
-- Persetujuan lisan R0 sampai R3; aksi R3 (berdampak ke pihak lain) butuh persetujuan lisan dan pop-up layar; jawaban ambigu tidak pernah menyetujui.
+- Persetujuan R0 sampai R3 dengan saluran fleksibel: konfirmasi pertama lewat suara atau ketukan, dan aksi R3 (berdampak ke pihak lain) butuh konfirmasi akhir berupa ketukan di layar; jawaban ambigu tidak pernah menyetujui.
+- Saklar pengguna: suara dan draf serta kirim balasan dapat dinyalakan atau dimatikan.
 - Verifikasi penerima balasan terhadap pesan asal (pengirim, kutipan isi, penerima) sebelum kirim.
 - Penasihat "Terima atau Tolak?" dengan Saldo Waktu yang dihitung kode, bukan model bahasa.
 - Digest email (jumlah dan pengirim) dan detail hanya atas permintaan; pengingat meeting dengan lead time per peran (host dan peserta).
@@ -46,7 +47,7 @@ Lihat [.env.example](.env.example). Minimal untuk server saat ini: `DATABASE_URL
 # server
 cd server
 npm install
-npm test            # 61 uji inti logika
+npm test            # 76 uji inti logika
 npm run typecheck
 docker compose -f ../docker-compose.yml up -d db
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/voiceagent npm run migrate

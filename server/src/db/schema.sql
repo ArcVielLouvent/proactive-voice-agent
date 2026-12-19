@@ -31,7 +31,9 @@ CREATE TABLE IF NOT EXISTS preferences (
   interruption_budget integer,
   voice_speak_allowed boolean,
   weekly_capacity_minutes integer,
-  productivity_factor numeric
+  productivity_factor numeric,
+  voice_enabled boolean NOT NULL DEFAULT true,
+  reply_drafting_enabled boolean NOT NULL DEFAULT true
 );
 
 CREATE TABLE IF NOT EXISTS devices (

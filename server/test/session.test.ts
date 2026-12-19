@@ -17,12 +17,12 @@ describe("sesi", () => {
     s.pending.set("a1", createPending({ id: "a1", tier: "R2", kind: "k", readback: "r", idempotencyKey: "i", now: 0 }));
     const out = s.handle({ type: "approval.voice", actionId: "a1", decision: "ambiguous" });
     expect(out[0]).toMatchObject({ type: "assistant.sentence" });
-    expect(s.pending.get("a1")!.status).toBe("AWAITING_VOICE");
+    expect(s.pending.get("a1")!.status).toBe("AWAITING_FIRST");
   });
   it("R3 melewati dua tahap", () => {
     const s = new Session(() => 1000);
     s.pending.set("a2", createPending({ id: "a2", tier: "R3", kind: "send", readback: "r", idempotencyKey: "i2", now: 0 }));
-    expect(s.handle({ type: "approval.voice", actionId: "a2", decision: "approve" })[0]).toMatchObject({ status: "AWAITING_POPUP" });
+    expect(s.handle({ type: "approval.voice", actionId: "a2", decision: "approve" })[0]).toMatchObject({ status: "AWAITING_FINAL" });
     expect(s.handle({ type: "approval.popup", actionId: "a2", decision: "approve" })[0]).toMatchObject({ status: "APPROVED" });
   });
   it("skema pesan menolak tipe tak dikenal", () => {
