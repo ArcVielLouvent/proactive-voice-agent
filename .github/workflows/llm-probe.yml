@@ -1,0 +1,32 @@
+name: llm-probe
+# Uji koneksi nyata ke penyedia model: mencatat ping dan lama respons.
+# Secret (GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY) diisi nanti di Settings > Secrets and variables > Actions;
+# tanpa secret, uji completion dilewati dan hanya ping yang dicatat.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 1 * * 1"
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npx tsx scripts/probe.ts
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-result
+          path: server/probe-result.json

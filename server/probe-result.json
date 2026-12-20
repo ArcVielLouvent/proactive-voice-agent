@@ -1,0 +1,86 @@
+{
+  "at": "2026-12-20T01:52:21.552Z",
+  "rows": [
+    {
+      "target": "groq",
+      "kind": "ping",
+      "summary": {
+        "runs": 2,
+        "okRuns": 0,
+        "minMs": null,
+        "p50Ms": null,
+        "maxMs": null,
+        "lastStatus": null,
+        "lastError": "fetch failed"
+      }
+    },
+    {
+      "target": "gemini",
+      "kind": "ping",
+      "summary": {
+        "runs": 2,
+        "okRuns": 0,
+        "minMs": null,
+        "p50Ms": null,
+        "maxMs": null,
+        "lastStatus": null,
+        "lastError": "fetch failed"
+      }
+    },
+    {
+      "target": "openrouter",
+      "kind": "ping",
+      "summary": {
+        "runs": 2,
+        "okRuns": 0,
+        "minMs": null,
+        "p50Ms": null,
+        "maxMs": null,
+        "lastStatus": null,
+        "lastError": "fetch failed"
+      }
+    },
+    {
+      "target": "groq",
+      "kind": "completion",
+      "summary": {
+        "runs": 0,
+        "okRuns": 0,
+        "minMs": null,
+        "p50Ms": null,
+        "maxMs": null,
+        "lastStatus": null,
+        "lastError": null
+      },
+      "skipped": "kunci API tidak tersedia (secret belum diisi)"
+    },
+    {
+      "target": "gemini",
+      "kind": "completion",
+      "summary": {
+        "runs": 0,
+        "okRuns": 0,
+        "minMs": null,
+        "p50Ms": null,
+        "maxMs": null,
+        "lastStatus": null,
+        "lastError": null
+      },
+      "skipped": "kunci API tidak tersedia (secret belum diisi)"
+    },
+    {
+      "target": "openrouter",
+      "kind": "completion",
+      "summary": {
+        "runs": 0,
+        "okRuns": 0,
+        "minMs": null,
+        "p50Ms": null,
+        "maxMs": null,
+        "lastStatus": null,
+        "lastError": null
+      },
+      "skipped": "kunci API tidak tersedia (secret belum diisi)"
+    }
+  ]
+}

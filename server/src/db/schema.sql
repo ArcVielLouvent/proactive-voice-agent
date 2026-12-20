@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name text,
   timezone text,
   locale text,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS google_accounts (
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS google_accounts (
   scopes text,
   refresh_token_enc bytea,
   status text,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS preferences (
@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS preferences (
   weekly_capacity_minutes integer,
   productivity_factor numeric,
   voice_enabled boolean NOT NULL DEFAULT true,
-  reply_drafting_enabled boolean NOT NULL DEFAULT true
+  reply_drafting_enabled boolean NOT NULL DEFAULT true,
+  notification_allowlist jsonb NOT NULL DEFAULT '[]'::jsonb,
+  style_learning_enabled boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE IF NOT EXISTS devices (
@@ -62,7 +64,7 @@ CREATE TABLE IF NOT EXISTS turns (
   tokens_in integer,
   tokens_out integer,
   latency_ms integer,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS sources (
@@ -72,7 +74,7 @@ CREATE TABLE IF NOT EXISTS sources (
   external_ref text,
   masked_text text,
   masked boolean,
-  captured_at timestamptz
+  captured_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS contacts (
@@ -93,7 +95,7 @@ CREATE TABLE IF NOT EXISTS commitments (
   est_minutes integer,
   status text,
   confidence numeric,
-  created_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
   context text
 );
 
@@ -138,7 +140,7 @@ CREATE TABLE IF NOT EXISTS advice_logs (
   recommendation text,
   rationale jsonb,
   decision text,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS capacity_snapshots (
@@ -181,7 +183,7 @@ CREATE TABLE IF NOT EXISTS notes (
   source_id uuid REFERENCES sources(id) ON DELETE CASCADE,
   title text,
   body_masked text,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS proactive_rules (
@@ -200,7 +202,7 @@ CREATE TABLE IF NOT EXISTS interruption_logs (
   urgency_score numeric,
   channel text,
   delivered boolean,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS jobs (
@@ -225,7 +227,7 @@ CREATE TABLE IF NOT EXISTS pending_actions (
   idempotency_key text,
   readback_text text,
   expires_at timestamptz,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS approvals (
@@ -246,7 +248,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   detail jsonb,
   prev_hash text,
   hash text,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS holidays (
@@ -273,7 +275,7 @@ CREATE TABLE IF NOT EXISTS vip_rules (
   kind text,
   value text,
   party_type text,
-  created_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS reminders (
@@ -292,3 +294,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS pending_actions_idem_uk ON pending_actions (id
 CREATE INDEX IF NOT EXISTS commitments_user_status_idx ON commitments (user_id, status);
 CREATE INDEX IF NOT EXISTS reminders_fire_idx ON reminders (status, fire_at);
 CREATE INDEX IF NOT EXISTS audit_logs_user_idx ON audit_logs (user_id);
+
+-- Idempotensi penangkapan: sumber yang sama tidak membuat komitmen ganda (FR-CAP-04)
+CREATE UNIQUE INDEX IF NOT EXISTS sources_user_ref_uk ON sources (user_id, kind, external_ref);
+CREATE UNIQUE INDEX IF NOT EXISTS commitments_source_title_uk ON commitments (user_id, source_id, title);

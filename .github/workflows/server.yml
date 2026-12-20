@@ -7,6 +7,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: voiceagent_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/voiceagent_test
     defaults:
       run:
         working-directory: server
@@ -19,4 +30,6 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - name: Terapkan skema ke Postgres uji
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d voiceagent_test -v ON_ERROR_STOP=1 -f src/db/schema.sql
       - run: npm test
