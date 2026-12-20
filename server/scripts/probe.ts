@@ -36,6 +36,14 @@ for (const c of clients) {
 
 const md = toMarkdown(rows, { runner: `${os.platform()} ${os.arch()} (${env.GITHUB_ACTIONS ? "GitHub Actions" : "lokal"})`, at: new Date().toISOString() });
 console.log(md);
+if (env.GITHUB_ACTIONS) {
+  // anotasi CI: dapat dibaca lewat API check-runs tanpa mengunduh artefak
+  for (const r of rows) {
+    const x = r.summary;
+    const msg = r.skipped ? `dilewati: ${r.skipped}` : `${x.okRuns}/${x.runs} ok, min=${x.minMs} p50=${x.p50Ms} max=${x.maxMs} ms, status=${x.lastStatus ?? "-"}`;
+    console.log(`::notice title=probe ${r.target} ${r.kind}::${msg}`);
+  }
+}
 writeFileSync("probe-result.json", JSON.stringify({ at: new Date().toISOString(), rows }, null, 2));
 if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md);
 if (hasHardFailure(rows)) { console.error("Ada target terkonfigurasi yang gagal total."); process.exit(1); }
