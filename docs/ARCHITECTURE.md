@@ -1,6 +1,6 @@
 # Arsitektur ringkas
 
-Satu repositori, dua proses server dari satu codebase (`api` dan `worker`), PostgreSQL sebagai sumber kebenaran, aplikasi Android sebagai klien suara. Diagram lengkap: [SRS v1.6](SRS_v1.6.pdf), Bagian 4.1.
+Satu repositori, dua proses server dari satu codebase (`api` dan `worker`), PostgreSQL sebagai sumber kebenaran, aplikasi Android sebagai klien suara. Diagram lengkap: [SRS v1.7](SRS_v1.7.pdf), Bagian 4.1.
 
 Prinsip yang ditegakkan kode:
 
