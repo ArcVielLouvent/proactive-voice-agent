@@ -1,0 +1,66 @@
+import { describe, it, expect } from "vitest";
+import { buildApp } from "../src/api/app.js";
+import { ReplyService } from "../src/core/reply.js";
+import { FakeMailGateway } from "../src/core/mail.js";
+import { AuditChain } from "../src/core/audit.js";
+import { DEFAULT_SETTINGS } from "../src/core/settings.js";
+
+const SRC = { id: "m1", channel: "gmail" as const, senderName: "Bu Rina", senderAddress: "rina@kampus.ac.id", snippet: "Mohon kirim revisi laporan", subject: "Revisi" };
+const H = { "x-user-id": "u1" };
+
+async function setup(settings = DEFAULT_SETTINGS) {
+  const mail = new FakeMailGateway({ m1: SRC });
+  const audit = new AuditChain();
+  const replies = new ReplyService({ mail, audit, settings: () => settings, now: () => Date.now() });
+  const app = await buildApp({ replies });
+  await app.ready();
+  return { app, mail, audit };
+}
+const nextMsg = (ws: { once: (e: string, f: (d: Buffer) => void) => void }) =>
+  new Promise<Record<string, unknown>>((res) => ws.once("message", (d) => res(JSON.parse(d.toString()))));
+
+describe("end-to-end lewat REST dan WebSocket", () => {
+  it("usul lewat REST, dua konfirmasi lewat WebSocket, terkirim sekali, audit valid", async () => {
+    const { app, mail, audit } = await setup();
+    const prop = await app.inject({ method: "POST", url: "/replies/propose", headers: H, payload: { sourceMessageId: "m1", body: "Baik Bu, saya kirim Sabtu." } });
+    expect(prop.statusCode).toBe(200);
+    const actionId = prop.json().actionId as string;
+
+    const ws = await app.injectWS("/ws");
+    ws.send(JSON.stringify({ type: "approval.voice", actionId, decision: "approve" }));
+    const final = await nextMsg(ws);
+    expect(final.type).toBe("approval.request");
+    expect(mail.sent).toHaveLength(0);
+
+    ws.send(JSON.stringify({ type: "approval.voice", actionId, decision: "approve" })); // ucapan tidak cukup
+    const hint = await nextMsg(ws);
+    expect(hint).toMatchObject({ type: "assistant.sentence" });
+    expect(String(hint.text)).toContain("ketuk");
+    expect(mail.sent).toHaveLength(0);
+    ws.send(JSON.stringify({ type: "approval.popup", actionId, decision: "approve" }));
+    const done = await nextMsg(ws);
+    expect(done).toMatchObject({ type: "action.result", status: "EXECUTED" });
+    expect(mail.sent).toHaveLength(1);
+    expect(audit.verify().ok).toBe(true);
+    ws.terminate();
+    await app.close();
+  });
+  it("REST: 401 tanpa identitas, 403 saat dimatikan, 422 bila pesan asal tidak ada", async () => {
+    const { app } = await setup();
+    const p = { sourceMessageId: "m1", body: "x" };
+    expect((await app.inject({ method: "POST", url: "/replies/propose", payload: p })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: "/replies/propose", headers: H, payload: { sourceMessageId: "tidak-ada", body: "x" } })).statusCode).toBe(422);
+    await app.close();
+    const off = await setup({ ...DEFAULT_SETTINGS, replyDraftingEnabled: false });
+    expect((await off.app.inject({ method: "POST", url: "/replies/propose", headers: H, payload: p })).statusCode).toBe(403);
+    await off.app.close();
+  });
+  it("pesan WebSocket tidak valid ditolak", async () => {
+    const { app } = await setup();
+    const ws = await app.injectWS("/ws");
+    ws.send(JSON.stringify({ type: "hack" }));
+    expect(await nextMsg(ws)).toMatchObject({ type: "error", code: "BAD_MESSAGE" });
+    ws.terminate();
+    await app.close();
+  });
+});

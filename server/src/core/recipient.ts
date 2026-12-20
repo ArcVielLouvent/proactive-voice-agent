@@ -8,6 +8,7 @@ export interface SourceMessage {
   senderName: string;
   senderAddress: string;
   snippet: string;
+  subject?: string;
   /** penerima lain pada pesan asal (untuk reply-all) */
   otherRecipients?: string[];
 }

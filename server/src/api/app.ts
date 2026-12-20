@@ -7,10 +7,13 @@ import { z } from "zod";
 import type { ModelRouter } from "../core/router.js";
 import type { CommitmentRepo } from "../db/repo.js";
 import { captureFromMaskedText } from "../core/capture.js";
+import { RecipientBlockedError, type ReplyService } from "../core/reply.js";
+import { FeatureDisabledError } from "../core/settings.js";
 
 export interface AppDeps {
   router?: ModelRouter;
   repo?: CommitmentRepo;
+  replies?: ReplyService;
   now?: () => Date;
 }
 
@@ -66,6 +69,31 @@ export async function buildApp(deps: AppDeps = {}): Promise<FastifyInstance> {
     }
   });
 
+  const ReplyBody = z.object({
+    sourceMessageId: z.string().min(1).max(200),
+    body: z.string().min(1).max(5000),
+    to: z.array(z.string().max(320)).max(20).optional(),
+    cc: z.array(z.string().max(320)).max(20).optional(),
+    bcc: z.array(z.string().max(320)).max(20).optional(),
+    replyAll: z.boolean().optional(),
+  });
+  app.post("/replies/propose", async (req, reply) => {
+    const userId = userOf(req.headers);
+    if (!userId) return reply.code(401).send({ error: "x-user-id diperlukan" });
+    if (!deps.replies) return reply.code(503).send({ error: "balasan belum dikonfigurasi" });
+    const body = ReplyBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "isi permintaan tidak valid" });
+    try {
+      const d = body.data;
+      return await deps.replies.propose({ userId, sourceMessageId: d.sourceMessageId, body: d.body,
+        ...(d.to ? { to: d.to } : {}), ...(d.cc ? { cc: d.cc } : {}), ...(d.bcc ? { bcc: d.bcc } : {}), ...(d.replyAll ? { replyAll: d.replyAll } : {}) });
+    } catch (e) {
+      if (e instanceof FeatureDisabledError) return reply.code(403).send({ error: "draf dan kirim balasan dimatikan pengguna" });
+      if (e instanceof RecipientBlockedError) return reply.code(422).send({ error: e.message });
+      throw e;
+    }
+  });
+
   app.get("/commitments", async (req, reply) => {
     const userId = userOf(req.headers);
     if (!userId) return reply.code(401).send({ error: "x-user-id diperlukan" });
@@ -89,7 +117,7 @@ export async function buildApp(deps: AppDeps = {}): Promise<FastifyInstance> {
 
   app.get("/ws", { websocket: true }, (socket) => {
     const session = new Session();
-    socket.on("message", (raw: Buffer) => {
+    socket.on("message", async (raw: Buffer) => {
       let parsed;
       try {
         parsed = ClientMessage.safeParse(JSON.parse(raw.toString()));
@@ -101,7 +129,13 @@ export async function buildApp(deps: AppDeps = {}): Promise<FastifyInstance> {
         socket.send(JSON.stringify({ type: "error", code: "BAD_MESSAGE", message: "Pesan tidak valid." }));
         return;
       }
-      for (const out of session.handle(parsed.data)) socket.send(JSON.stringify(out));
+      const m = parsed.data;
+      if ((m.type === "approval.voice" || m.type === "approval.popup") && deps.replies) {
+        const out = await deps.replies.decide(m.actionId, m.type === "approval.voice" ? "voice" : "popup", m.decision);
+        for (const o of out) socket.send(JSON.stringify(o));
+        return;
+      }
+      for (const out of session.handle(m)) socket.send(JSON.stringify(out));
     });
   });
 

@@ -97,6 +97,23 @@ export function assertExecutable(a: PendingAction, now: number): void {
 /** Idempotensi: kunci yang sama tidak pernah dieksekusi dua kali (BR-08). */
 export class ExecutionLedger {
   private done = new Set<string>();
+  private inFlight = new Set<string>();
+
+  /** Versi async: kunci ditandai sebelum menunggu, sehingga dua permintaan bersamaan tidak mengirim ganda. */
+  async runAsync<T>(a: PendingAction, now: number, fn: () => Promise<T>): Promise<T | "ALREADY_EXECUTED"> {
+    assertExecutable(a, now);
+    const k = a.idempotencyKey;
+    if (this.done.has(k) || this.inFlight.has(k)) return "ALREADY_EXECUTED";
+    this.inFlight.add(k);
+    try {
+      const result = await fn();
+      this.done.add(k);
+      return result;
+    } finally {
+      this.inFlight.delete(k);
+    }
+  }
+
   run<T>(a: PendingAction, now: number, fn: () => T): T | "ALREADY_EXECUTED" {
     assertExecutable(a, now);
     if (this.done.has(a.idempotencyKey)) return "ALREADY_EXECUTED";
