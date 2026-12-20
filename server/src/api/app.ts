@@ -9,11 +9,15 @@ import type { CommitmentRepo } from "../db/repo.js";
 import { captureFromMaskedText } from "../core/capture.js";
 import { RecipientBlockedError, type ReplyService } from "../core/reply.js";
 import { FeatureDisabledError } from "../core/settings.js";
+import type { FakeMailGateway } from "../core/mail.js";
+import { isDemoProfile, listProfiles, seedDemo } from "../demo/demoService.js";
 
 export interface AppDeps {
   router?: ModelRouter;
   repo?: CommitmentRepo;
   replies?: ReplyService;
+  /** gateway email tiruan untuk mode demo */
+  demoMail?: FakeMailGateway;
   now?: () => Date;
 }
 
@@ -92,6 +96,15 @@ export async function buildApp(deps: AppDeps = {}): Promise<FastifyInstance> {
       if (e instanceof RecipientBlockedError) return reply.code(422).send({ error: e.message });
       throw e;
     }
+  });
+
+  app.get("/demo/profiles", async () => ({ profiles: listProfiles() }));
+  let demoSeq = 0;
+  app.post("/demo/session", async (req, reply) => {
+    if (!deps.repo || !deps.demoMail) return reply.code(503).send({ error: "mode demo belum dikonfigurasi" });
+    const prof = (req.body as { profile?: unknown } | null)?.profile;
+    if (typeof prof !== "string" || !isDemoProfile(prof)) return reply.code(400).send({ error: "profil demo tidak dikenal" });
+    return seedDemo(prof, { repo: deps.repo, mail: deps.demoMail, now: now(), suffix: String(++demoSeq) });
   });
 
   app.get("/commitments", async (req, reply) => {

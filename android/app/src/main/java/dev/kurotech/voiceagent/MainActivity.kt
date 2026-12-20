@@ -19,6 +19,11 @@ import android.widget.TextView
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!AgentSettings(SharedPrefsStore(this)).onboardingDone) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
         root.addView(TextView(this).apply {
             text = "Spike jalur pemicu. Hasil: adb logcat -s SPIKE"
@@ -27,6 +32,9 @@ class MainActivity : Activity() {
         fun add(label: String, onClick: () -> Unit) =
             root.addView(Button(this).apply { text = label; setOnClickListener { onClick() } })
 
+        add("Pengaturan (suara, balasan, aplikasi notifikasi)") {
+            startActivity(Intent(this, OnboardingActivity::class.java).putExtra(OnboardingActivity.EXTRA_SETTINGS_MODE, true))
+        }
         add("Minta izin mikrofon dan notifikasi") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1)
         }

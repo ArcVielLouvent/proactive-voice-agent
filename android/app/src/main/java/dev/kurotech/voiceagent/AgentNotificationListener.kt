@@ -13,7 +13,7 @@ class AgentNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // FR-CAP-09: hanya aplikasi yang diizinkan pengguna; selain itu diabaikan TANPA dibaca isinya
         if (sbn.packageName == packageName) return
-        val allow = AppAllowlist.parse(getSharedPreferences("agent", MODE_PRIVATE).getString("allowlist", ""))
+        val allow = AgentSettings(SharedPrefsStore(this)).allowlist
         if (!allow.isAllowed(sbn.packageName)) return
         val extras = sbn.notification.extras
         val text = extras.getCharSequence("android.text")?.toString().orEmpty()

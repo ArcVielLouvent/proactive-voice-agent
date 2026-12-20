@@ -74,7 +74,7 @@ export class GeminiClient implements LlmClient {
 export interface Env { [k: string]: string | undefined }
 
 /** Rantai model per kelas tugas (SRS 4.1.1). Hanya penyedia yang kuncinya ada yang ikut. */
-export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = fetch, now?: () => number): ModelRouter {
+export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = fetch, now?: () => number, demoFallback?: LlmClient): ModelRouter {
   const groq = env.GROQ_API_KEY
     ? {
         small: new OpenAiCompatClient("groq-small", "https://api.groq.com/openai/v1", env.GROQ_API_KEY, env.GROQ_MODEL_SMALL ?? "llama-3.1-8b-instant", fetchFn),
@@ -89,10 +89,10 @@ export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = fetch, now?: () 
     : null;
   const list = (...c: (LlmClient | null | undefined)[]) => c.filter((x): x is LlmClient => !!x);
   const chains: Record<TaskClass, LlmClient[]> = {
-    U: list(groq?.small, gemini, openrouter),
-    P: list(groq?.large, gemini, openrouter),
-    B: list(gemini, groq?.large, openrouter),
-    BG: list(openrouter, groq?.small, gemini),
+    U: list(groq?.small, gemini, openrouter, demoFallback),
+    P: list(groq?.large, gemini, openrouter, demoFallback),
+    B: list(gemini, groq?.large, openrouter, demoFallback),
+    BG: list(openrouter, groq?.small, gemini, demoFallback),
   };
   return new ModelRouter(chains, now);
 }

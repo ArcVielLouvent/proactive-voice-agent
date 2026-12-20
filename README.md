@@ -2,7 +2,7 @@
 
 Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, dan menindaklanjuti komitmen pengguna, dengan persetujuan lisan sebelum setiap aksi yang mengubah sesuatu. Entri Tech League 2026 GDGoC IPB, cabang Software Development. Nama produk belum ditetapkan (nama repositori adalah nama kerja).
 
-> **Status: kerangka awal (template kode).** Yang sudah ada dan teruji: inti logika server (114 uji) dan skema PostgreSQL (27 tabel). Yang belum: integrasi Google, model bahasa, aplikasi Android penuh (hanya layar uji cepat). Lihat [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status: kerangka awal (template kode).** Yang sudah ada dan teruji: inti logika server (119 uji) dan skema PostgreSQL (27 tabel). Yang belum: integrasi Google, model bahasa, aplikasi Android penuh (hanya layar uji cepat). Lihat [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## 1. Project header
 
@@ -47,7 +47,7 @@ Lihat [.env.example](.env.example). Minimal untuk server saat ini: `DATABASE_URL
 # server
 cd server
 npm install
-npm test            # 114 uji inti logika
+npm test            # 119 uji inti logika
 npm run typecheck
 docker compose -f ../docker-compose.yml up -d db
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/voiceagent npm run migrate
