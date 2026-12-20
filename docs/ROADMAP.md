@@ -10,8 +10,8 @@ Batas waktu: pengumpulan 6 Januari 2027 pukul 23.59 WIB; deployment dan APK akti
 | 3 | UC-03, 05, 09, 10, 11, 27, 38, 40, 41 | Briefing, email jadi jadwal, rencana hari, pengingat, digest, sela | Pengingat, digest, gerbang interupsi, sela: inti teruji; penyambungan Gmail dan Calendar belum |
 | 4 | UC-02, 17 | Mode demo, pengerasan, APK rilis, video demo | Belum |
 
-## Yang sudah ada (server, semuanya teruji; 106 uji termasuk Postgres nyata dan WebSocket end-to-end)
-Alur tangkap (`core/capture.ts`), Buku Komitmen (API dan `db/repo.ts`), alur balasan end-to-end dengan verifikasi penerima, dua konfirmasi, kirim, dan audit berantai hash (`core/reply.ts`, `core/audit.ts`), klien model (`llm/`), uji koneksi CI (`llm-probe`). Gateway email masih TIRUAN (`core/mail.ts`); Gmail API nyata menunggu OAuth.
+## Yang sudah ada (server, semuanya teruji; 114 uji termasuk Postgres nyata dan WebSocket end-to-end)
+Pengingat meeting yang tahan restart (`worker/reminderService.ts`, `worker/reminderStore.ts`: host 3 jam dan 1 jam, peserta 2 jam, jam tenang, jadwal ulang saat event berubah, teruji di Postgres nyata; pengiriman FCM dan pembacaan Calendar masih tiruan). Alur tangkap (`core/capture.ts`), Buku Komitmen (API dan `db/repo.ts`), alur balasan end-to-end dengan verifikasi penerima, dua konfirmasi, kirim, dan audit berantai hash (`core/reply.ts`, `core/audit.ts`), klien model (`llm/`), uji koneksi CI (`llm-probe`). Gateway email masih TIRUAN (`core/mail.ts`); Gmail API nyata menunggu OAuth.
 
 ### Inti logika (server/src/core)
 `capacity` (kapasitas, saldo, cincin, saran), `policy` (R0 sampai R3, kedaluwarsa, idempotensi), `recipient` (verifikasi penerima), `interruption` (skor urgensi, gerbang, kanal), `reminders` (lead time, jam tenang, jadwal ulang), `digest`, `contextStack` (sela dan lanjutan), `privacy` (penyamaran), `router` (model, cadangan, sirkuit).

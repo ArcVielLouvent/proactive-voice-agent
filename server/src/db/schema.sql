@@ -282,7 +282,7 @@ CREATE TABLE IF NOT EXISTS reminders (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid REFERENCES users(id) ON DELETE CASCADE,
   source_type text,
-  source_id uuid,
+  source_id text,
   role text,
   lead_label text,
   fire_at timestamptz,
@@ -298,3 +298,5 @@ CREATE INDEX IF NOT EXISTS audit_logs_user_idx ON audit_logs (user_id);
 -- Idempotensi penangkapan: sumber yang sama tidak membuat komitmen ganda (FR-CAP-04)
 CREATE UNIQUE INDEX IF NOT EXISTS sources_user_ref_uk ON sources (user_id, kind, external_ref);
 CREATE UNIQUE INDEX IF NOT EXISTS commitments_source_title_uk ON commitments (user_id, source_id, title);
+
+CREATE UNIQUE INDEX IF NOT EXISTS reminders_unique_uk ON reminders (user_id, source_type, source_id, lead_label, fire_at);
