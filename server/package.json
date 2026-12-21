@@ -4,14 +4,18 @@
   "private": true,
   "type": "module",
   "description": "API server and worker for the proactive voice assistant (SRS-GDGoC-001 v1.5)",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "dev:api": "tsx watch src/api/main.ts",
-    "dev:worker": "tsx watch src/worker/main.ts",
+    "dev:api": "tsx watch src/api/run.ts",
+    "dev:worker": "tsx watch src/worker/run.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "migrate": "tsx src/db/migrate.ts"
+    "migrate": "tsx src/db/migrate.ts",
+    "start": "node dist/src/start.js",
+    "dev": "tsx watch src/start.ts"
   },
   "dependencies": {
     "@fastify/websocket": "^11.0.0",

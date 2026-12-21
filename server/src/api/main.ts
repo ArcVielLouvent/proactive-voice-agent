@@ -8,6 +8,7 @@ import { ReplyService } from "../core/reply.js";
 import { AuditChain } from "../core/audit.js";
 import { DEFAULT_SETTINGS } from "../core/settings.js";
 
+export async function startApi(): Promise<void> {
 const port = Number(process.env.PORT ?? 8080);
 const repo = process.env.DATABASE_URL
   ? new PgRepo(new pg.Pool({ connectionString: process.env.DATABASE_URL }))
@@ -21,3 +22,4 @@ const replies = new ReplyService({ mail, audit: new AuditChain(), settings: () =
 const app = await buildApp({ repo, router, replies, demoMail: mail });
 await app.listen({ port, host: "0.0.0.0" });
 console.log(`api listening on :${port} (penyimpanan: ${process.env.DATABASE_URL ? "postgres" : "memori"}; email: tiruan)`);
+}
