@@ -1,0 +1,10 @@
+{
+  "name": "proactive-voice-agent-edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Uji kelayakan: API di Cloudflare Workers memakai ulang server/src/core",
+  "scripts": { "dev": "wrangler dev --local --port 8787", "typecheck": "tsc --noEmit" },
+  "dependencies": { "hono": "^4.6.0", "zod": "^3.23.0" },
+  "devDependencies": { "wrangler": "^4.0.0", "typescript": "^5.6.0", "@cloudflare/workers-types": "^4.20250101.0" }
+}
