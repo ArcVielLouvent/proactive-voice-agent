@@ -32,6 +32,7 @@ class MainActivity : Activity() {
         fun add(label: String, onClick: () -> Unit) =
             root.addView(Button(this).apply { text = label; setOnClickListener { onClick() } })
 
+        add("Buku Komitmen (mode demo)") { startActivity(Intent(this, CommitmentsActivity::class.java)) }
         add("Pengaturan (suara, balasan, aplikasi notifikasi)") {
             startActivity(Intent(this, OnboardingActivity::class.java).putExtra(OnboardingActivity.EXTRA_SETTINGS_MODE, true))
         }

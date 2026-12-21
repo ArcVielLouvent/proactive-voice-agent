@@ -19,6 +19,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:label="Voice Agent (spike)"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -31,6 +32,9 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".CommitmentsActivity"
+            android:exported="false" />
         <activity
             android:name=".OnboardingActivity"
             android:exported="false" />

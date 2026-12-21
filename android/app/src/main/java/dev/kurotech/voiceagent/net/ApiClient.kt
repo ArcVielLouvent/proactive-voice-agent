@@ -1,0 +1,71 @@
+package dev.kurotech.voiceagent.net
+
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Klien HTTP ke server (tanpa pustaka tambahan). Identitas sementara lewat header x-user-id
+ * sampai JWT tersambung. Dipanggil dari thread latar belakang, bukan thread UI.
+ */
+class ApiClient(baseUrl: String, private val userId: String? = null, private val timeoutMs: Int = 15_000) {
+    private val base = baseUrl.trimEnd('/')
+
+    internal fun request(method: String, path: String, json: JSONObject? = null): String {
+        val conn = URL(base + path).openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = timeoutMs
+            conn.readTimeout = timeoutMs
+            conn.setRequestProperty("accept", "application/json")
+            if (userId != null) conn.setRequestProperty("x-user-id", userId)
+            if (json != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("content-type", "application/json")
+                conn.outputStream.use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val msg = try { JSONObject(body).optString("error", "HTTP $code") } catch (e: Exception) { "HTTP $code" }
+                throw ApiException(code, msg)
+            }
+            return body
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun createDemoSession(profile: String): DemoSession =
+        parseDemoSession(JSONObject(request("POST", "/demo/session", JSONObject().put("profile", profile))))
+
+    fun capture(maskedText: String, externalRef: String? = null): List<Commitment> {
+        val body = JSONObject().put("maskedText", maskedText).put("kind", "notification")
+        if (externalRef != null) body.put("externalRef", externalRef)
+        return parseCommitments(JSONObject(request("POST", "/capture", body)).getJSONArray("created"))
+    }
+
+    fun commitments(direction: String? = null, status: String? = null): List<Commitment> {
+        val q = listOfNotNull(direction?.let { "direction=" + URLEncoder.encode(it, "UTF-8") }, status?.let { "status=" + URLEncoder.encode(it, "UTF-8") })
+            .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
+        return parseCommitments(JSONObject(request("GET", "/commitments$q")).getJSONArray("commitments"))
+    }
+
+    fun decideCommitment(id: String, approve: Boolean) {
+        request("POST", "/commitments/${URLEncoder.encode(id, "UTF-8")}/decision", JSONObject().put("decision", if (approve) "approve" else "reject"))
+    }
+
+    fun proposeReply(sourceMessageId: String, body: String): ServerMsg =
+        parseServerMsg(JSONObject(request("POST", "/replies/propose", JSONObject().put("sourceMessageId", sourceMessageId).put("body", body))))
+
+    /** channel: "popup" untuk ketukan di layar, "voice" untuk ucapan. Tahap akhir R3 hanya menerima ketukan. */
+    fun decideAction(actionId: String, channel: String, decision: String): List<ServerMsg> {
+        val arr: JSONArray = JSONObject(
+            request("POST", "/actions/${URLEncoder.encode(actionId, "UTF-8")}/decision", JSONObject().put("channel", channel).put("decision", decision)),
+        ).getJSONArray("messages")
+        return (0 until arr.length()).map { parseServerMsg(arr.getJSONObject(it)) }
+    }
+}

@@ -27,4 +27,6 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     testImplementation("junit:junit:4.13.2")
+    // implementasi org.json sungguhan untuk uji unit JVM (android.jar hanya berisi stub)
+    testImplementation("org.json:json:20240303")
 }

@@ -23,7 +23,8 @@ export async function seedDemo(profile: DemoProfileId, deps: { repo: CommitmentR
     profile,
     label: p.label,
     banner: DEMO_BANNER,
-    messages: p.messages.map((m) => ({ id: m.id, channel: m.channel, senderName: m.senderName, snippet: m.snippet })),
+    // maskedText ikut dikirim agar klien dapat menjalankan alur tangkap dengan pesan demo (data sintetis)
+    messages: p.messages.map((m) => ({ id: m.id, channel: m.channel, senderName: m.senderName, snippet: m.snippet, maskedText: m.maskedText })),
     events: p.events.map((e) => ({ id: e.id, title: e.title, start: new Date(deps.now.getTime() + e.startOffsetMinutes * 60_000).toISOString(), isHost: e.isHost })),
   };
 }

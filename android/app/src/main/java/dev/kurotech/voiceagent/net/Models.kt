@@ -1,0 +1,50 @@
+package dev.kurotech.voiceagent.net
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Commitment(
+    val id: String, val title: String, val direction: String, val status: String,
+    val counterpart: String?, val dueAt: String?, val confidence: Double,
+)
+data class DemoMessage(val id: String, val channel: String, val senderName: String, val snippet: String, val maskedText: String)
+data class DemoSession(val userId: String, val label: String, val banner: String, val messages: List<DemoMessage>)
+
+/** Pesan dari server (setara ServerMessage di server/src/api/messages.ts). */
+sealed class ServerMsg {
+    data class ApprovalRequest(val actionId: String, val readback: String, val tier: String, val expiresAt: Long) : ServerMsg()
+    data class ActionResult(val actionId: String, val status: String) : ServerMsg()
+    data class Sentence(val text: String) : ServerMsg()
+    data class Error(val code: String, val message: String) : ServerMsg()
+    data class Unknown(val type: String) : ServerMsg()
+}
+
+class ApiException(val code: Int, message: String) : Exception(message)
+
+internal fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) getString(k) else null
+
+internal fun parseCommitment(o: JSONObject) = Commitment(
+    id = o.getString("id"), title = o.getString("title"), direction = o.getString("direction"), status = o.getString("status"),
+    counterpart = o.str("counterpartAlias"), dueAt = o.str("dueAt"), confidence = o.optDouble("confidence", 0.0),
+)
+
+internal fun parseCommitments(a: JSONArray): List<Commitment> = (0 until a.length()).map { parseCommitment(a.getJSONObject(it)) }
+
+internal fun parseDemoSession(o: JSONObject): DemoSession {
+    val arr = o.getJSONArray("messages")
+    return DemoSession(
+        userId = o.getString("userId"), label = o.getString("label"), banner = o.getString("banner"),
+        messages = (0 until arr.length()).map {
+            val m = arr.getJSONObject(it)
+            DemoMessage(m.getString("id"), m.getString("channel"), m.getString("senderName"), m.getString("snippet"), m.optString("maskedText", m.getString("snippet")))
+        },
+    )
+}
+
+internal fun parseServerMsg(o: JSONObject): ServerMsg = when (val t = o.getString("type")) {
+    "approval.request" -> ServerMsg.ApprovalRequest(o.getString("actionId"), o.getString("readback"), o.getString("tier"), o.optLong("expiresAt"))
+    "action.result" -> ServerMsg.ActionResult(o.getString("actionId"), o.getString("status"))
+    "assistant.sentence" -> ServerMsg.Sentence(o.getString("text"))
+    "error" -> ServerMsg.Error(o.getString("code"), o.getString("message"))
+    else -> ServerMsg.Unknown(t)
+}

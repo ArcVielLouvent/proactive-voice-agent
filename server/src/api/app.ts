@@ -107,6 +107,17 @@ export async function buildApp(deps: AppDeps = {}): Promise<FastifyInstance> {
     return seedDemo(prof, { repo: deps.repo, mail: deps.demoMail, now: now(), suffix: String(++demoSeq) });
   });
 
+  // Keputusan atas aksi tertunda lewat HTTP (setara pesan WebSocket approval.*): dipakai klien Android.
+  const ActionDecision = z.object({ channel: z.enum(["voice", "popup"]), decision: z.enum(["approve", "reject", "modify", "ambiguous"]) });
+  app.post<{ Params: { id: string } }>("/actions/:id/decision", async (req, reply) => {
+    const userId = userOf(req.headers);
+    if (!userId) return reply.code(401).send({ error: "x-user-id diperlukan" });
+    if (!deps.replies) return reply.code(503).send({ error: "balasan belum dikonfigurasi" });
+    const body = ActionDecision.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "isi permintaan tidak valid" });
+    return { messages: await deps.replies.decide(req.params.id, body.data.channel, body.data.decision) };
+  });
+
   app.get("/commitments", async (req, reply) => {
     const userId = userOf(req.headers);
     if (!userId) return reply.code(401).send({ error: "x-user-id diperlukan" });

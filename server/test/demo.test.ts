@@ -56,6 +56,7 @@ describe("mode demo", () => {
     expect(body.banner).toContain("sintetis");
     expect(body.userId).toMatch(/^demo-founder-/);
     expect(body.messages).toHaveLength(2);
+    expect(body.messages[0].maskedText).toBeTruthy();
     expect(await mail.getMessage(body.userId, "dm-fdr-1")).not.toBeNull();
     expect((await app.inject({ method: "POST", url: "/demo/session", payload: { profile: "hacker" } })).statusCode).toBe(400);
     await app.close();

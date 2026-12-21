@@ -64,3 +64,22 @@ describe("end-to-end lewat REST dan WebSocket", () => {
     await app.close();
   });
 });
+
+describe("keputusan aksi lewat HTTP (klien Android)", () => {
+  it("dua konfirmasi lewat REST: suara ditolak di tahap akhir, ketukan mengirim sekali", async () => {
+    const { app, mail } = await setup();
+    const prop = await app.inject({ method: "POST", url: "/replies/propose", headers: H, payload: { sourceMessageId: "m1", body: "Baik Bu." } });
+    const id = prop.json().actionId as string;
+    const first = await app.inject({ method: "POST", url: `/actions/${id}/decision`, headers: H, payload: { channel: "popup", decision: "approve" } });
+    expect(first.json().messages[0]).toMatchObject({ type: "approval.request" });
+    const voice = await app.inject({ method: "POST", url: `/actions/${id}/decision`, headers: H, payload: { channel: "voice", decision: "approve" } });
+    expect(voice.json().messages[0]).toMatchObject({ type: "assistant.sentence" });
+    expect(mail.sent).toHaveLength(0);
+    const fin = await app.inject({ method: "POST", url: `/actions/${id}/decision`, headers: H, payload: { channel: "popup", decision: "approve" } });
+    expect(fin.json().messages[0]).toMatchObject({ type: "action.result", status: "EXECUTED" });
+    expect(mail.sent).toHaveLength(1);
+    expect((await app.inject({ method: "POST", url: `/actions/${id}/decision`, payload: { channel: "popup", decision: "approve" } })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: `/actions/${id}/decision`, headers: H, payload: { channel: "x", decision: "approve" } })).statusCode).toBe(400);
+    await app.close();
+  });
+});
