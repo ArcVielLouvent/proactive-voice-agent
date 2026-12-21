@@ -85,7 +85,8 @@ class ApiClientTest {
     }
 
     @Test fun unreachableServerThrows() {
+        val c = client() // ambil alamat sebelum server dimatikan
         server.stop(0)
-        try { client().commitments(); throw AssertionError("seharusnya gagal") } catch (e: java.io.IOException) { /* diharapkan */ }
+        try { c.commitments(); throw AssertionError("seharusnya gagal") } catch (e: java.io.IOException) { /* diharapkan */ }
     }
 }
