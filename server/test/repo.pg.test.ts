@@ -21,6 +21,13 @@ d("PgRepo (Postgres nyata)", () => {
     { title: "Kirim materi", direction: "mereka" as const, confidence: 0.8, counterpartAlias: "Dimas" },
   ];
 
+  it("pengguna demo dibuat sebagai baris users bertipe uuid dan dapat dipakai menangkap komitmen", async () => {
+    const id = await repo.createDemoUser("mahasiswa");
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    const r = await repo.saveCaptured(id, { kind: "notification", externalRef: "demo-1", maskedText: "x" }, [{ title: "Tugas demo", direction: "saya", confidence: 0.9 }]);
+    expect(r.created).toHaveLength(1);
+    await pool.query(`DELETE FROM users WHERE id=$1`, [id]);
+  });
   it("menyimpan, menolak duplikat, dan memfilter per arah", async () => {
     const a = await repo.saveCaptured(userId, src, items);
     expect(a.created).toHaveLength(2);

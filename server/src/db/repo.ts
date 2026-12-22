@@ -33,6 +33,8 @@ export interface TaskRow { id: string; commitmentId: string; title: string; dueA
 export interface SourceInput { kind: string; externalRef: string; maskedText: string }
 
 export interface CommitmentRepo {
+  /** Membuat pengguna demo (data sintetis) dan mengembalikan id-nya; di Postgres berupa baris users bertipe uuid. */
+  createDemoUser(profile: string): Promise<string>;
   /** Menyimpan sumber lalu komitmen berstatus PROPOSED; mengembalikan yang baru (duplikat diabaikan). */
   saveCaptured(userId: string, source: SourceInput, items: NewCommitment[]): Promise<{ sourceId: string; created: Commitment[]; duplicates: number }>;
   list(userId: string, opts?: { direction?: Direction; status?: CommitmentStatus }): Promise<Commitment[]>;
@@ -47,6 +49,8 @@ export class InMemoryRepo implements CommitmentRepo {
   private commitments: Commitment[] = [];
   readonly tasks: TaskRow[] = [];
   private id = (p: string) => `${p}-${++this.seq}`;
+
+  async createDemoUser(profile: string) { return `demo-${profile}-${++this.seq}`; }
 
   async saveCaptured(userId: string, source: SourceInput, items: NewCommitment[]) {
     const key = `${userId}|${source.kind}|${source.externalRef}`;
@@ -91,6 +95,13 @@ const toCommitment = (r: Row): Commitment => ({
 
 export class PgRepo implements CommitmentRepo {
   constructor(private pool: Pool) {}
+
+  async createDemoUser(profile: string) {
+    const r = await this.pool.query(
+      `INSERT INTO users (email, display_name) VALUES ($1, $2) RETURNING id`,
+      [`demo-${profile}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@demo.example`, `Demo ${profile} (sintetis)`]);
+    return String(r.rows[0].id);
+  }
 
   async saveCaptured(userId: string, source: SourceInput, items: NewCommitment[]) {
     const c = await this.pool.connect();

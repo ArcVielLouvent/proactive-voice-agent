@@ -12,9 +12,9 @@ export function listProfiles() {
   }));
 }
 
-export async function seedDemo(profile: DemoProfileId, deps: { repo: CommitmentRepo; mail: FakeMailGateway; now: Date; suffix: string }) {
+export async function seedDemo(profile: DemoProfileId, deps: { repo: CommitmentRepo; mail: FakeMailGateway; now: Date }) {
   const p = DEMO_PROFILES[profile];
-  const userId = `demo-${profile}-${deps.suffix}`;
+  const userId = await deps.repo.createDemoUser(profile);
   for (const m of p.messages) {
     deps.mail.add({ id: m.id, channel: m.channel, senderName: m.senderName, senderAddress: m.senderAddress, snippet: m.snippet, ...(m.subject ? { subject: m.subject } : {}) });
   }

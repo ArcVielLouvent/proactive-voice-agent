@@ -99,12 +99,11 @@ export async function buildApp(deps: AppDeps = {}): Promise<FastifyInstance> {
   });
 
   app.get("/demo/profiles", async () => ({ profiles: listProfiles() }));
-  let demoSeq = 0;
   app.post("/demo/session", async (req, reply) => {
     if (!deps.repo || !deps.demoMail) return reply.code(503).send({ error: "mode demo belum dikonfigurasi" });
     const prof = (req.body as { profile?: unknown } | null)?.profile;
     if (typeof prof !== "string" || !isDemoProfile(prof)) return reply.code(400).send({ error: "profil demo tidak dikenal" });
-    return seedDemo(prof, { repo: deps.repo, mail: deps.demoMail, now: now(), suffix: String(++demoSeq) });
+    return seedDemo(prof, { repo: deps.repo, mail: deps.demoMail, now: now() });
   });
 
   // Keputusan atas aksi tertunda lewat HTTP (setara pesan WebSocket approval.*): dipakai klien Android.
