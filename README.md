@@ -2,7 +2,7 @@
 
 Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, dan menindaklanjuti komitmen pengguna, dengan persetujuan lisan sebelum setiap aksi yang mengubah sesuatu. Entri Tech League 2026 GDGoC IPB, cabang Software Development. Nama produk belum ditetapkan (nama repositori adalah nama kerja).
 
-> **Status (23 Des 2026): server berjalan dengan data demo; aplikasi Android masih layar dasar.** Teruji otomatis: autentikasi token, tangkap komitmen, Buku Komitmen, persetujuan R1 sampai R3, deteksi bentrok, rencana hari, penasihat kapasitas, Daily Briefing, libur nasional, dan perintah bebas (dengan model tiruan). Adapter Google (OAuth, Gmail, Calendar) dan FCM sudah ditulis tetapi **belum pernah diuji dengan layanan asli**. Belum ada: suara, bubble, dan deploy. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
+> **Status (23 Des 2026): server berjalan dengan data demo; aplikasi Android masih layar dasar.** Teruji otomatis: autentikasi token, tangkap komitmen, Buku Komitmen, persetujuan R1 sampai R3, deteksi bentrok, rencana hari, penasihat kapasitas, Daily Briefing, libur nasional, pemindaian email menjadi usulan komitmen (hanya pengirim, subjek, dan cuplikan), dan perintah bebas (dengan model tiruan). Adapter Google (OAuth, Gmail, Calendar) dan FCM sudah ditulis tetapi **belum pernah diuji dengan layanan asli**. Belum ada: suara, bubble, dan deploy. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
 
 ## 1. Project header
 

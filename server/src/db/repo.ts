@@ -39,6 +39,8 @@ export interface CommitmentRepo {
   createDemoUser(profile: string): Promise<string>;
   /** Menyimpan sumber lalu komitmen berstatus PROPOSED; mengembalikan yang baru (duplikat diabaikan). */
   saveCaptured(userId: string, source: SourceInput, items: NewCommitment[]): Promise<{ sourceId: string; created: Commitment[]; duplicates: number }>;
+  /** sudah pernah diproses? dipakai agar model tidak dipanggil ulang untuk sumber yang sama */
+  hasSource(userId: string, kind: string, externalRef: string): Promise<boolean>;
   list(userId: string, opts?: { direction?: Direction; status?: CommitmentStatus }): Promise<Commitment[]>;
   /** Setuju: komitmen menjadi ACTIVE dan tugas dibuat (FR-CAP-03). Tolak: REJECTED. */
   decide(userId: string, commitmentId: string, decision: "approve" | "reject"): Promise<{ commitment: Commitment; task?: TaskRow } | null>;
@@ -73,6 +75,7 @@ export class InMemoryRepo implements CommitmentRepo {
     }
     return { sourceId, created, duplicates };
   }
+  async hasSource(userId: string, kind: string, externalRef: string) { return this.sources.has(`${userId}|${kind}|${externalRef}`); }
   async list(userId: string, opts: { direction?: Direction; status?: CommitmentStatus } = {}) {
     return this.commitments.filter((c) => c.userId === userId && (!opts.direction || c.direction === opts.direction) && (!opts.status || c.status === opts.status));
   }
@@ -167,6 +170,10 @@ export class PgRepo implements CommitmentRepo {
     }
   }
 
+  async hasSource(userId: string, kind: string, externalRef: string) {
+    const r = await this.pool.query(`SELECT 1 FROM sources WHERE user_id::text=$1 AND kind=$2 AND external_ref=$3`, [userId, kind, externalRef]);
+    return r.rows.length > 0;
+  }
   async list(userId: string, opts: { direction?: Direction; status?: CommitmentStatus } = {}) {
     const r = await this.pool.query(
       `SELECT c.*, k.alias_masked FROM commitments c LEFT JOIN contacts k ON k.id = c.contact_id

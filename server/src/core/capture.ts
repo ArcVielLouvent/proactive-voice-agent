@@ -28,6 +28,8 @@ export const stableRef = (maskedText: string) => createHash("sha256").update(mas
 
 export async function captureFromMaskedText(router: ModelRouter, repo: CommitmentRepo, i: CaptureInput): Promise<CaptureOutcome> {
   const out = await extractCommitments(router, i.maskedText, i.now);
+  // model cadangan demo hanya mengenal pesan demo: "kosong" darinya untuk teks lain bukan hasil, jangan disimpan
+  if (out.modelId === "demo-fallback" && out.result.commitments.length === 0) throw new Error("model tidak tersedia");
   const items: NewCommitment[] = out.result.commitments.map((c) => ({
     title: c.title,
     direction: c.direction,

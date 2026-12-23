@@ -71,8 +71,8 @@ describe("FCM", () => {
     const { calls, fetchFn } = await setup(() => ({}));
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
     const sa = { client_email: "a@p.iam.example", private_key: privateKey, project_id: "p" };
-    await new FcmSink(sa, async () => ["t1", "t2"], fetchFn).send("u1", { channel: "normal" as never, title: "Rapat", body: "1 jam lagi" });
+    await new FcmSink(sa, async () => ["t1", "t2"], fetchFn).send("u1", { channel: "notification", title: "Rapat", body: "1 jam lagi" });
     expect(calls.filter((c) => c.url.includes("messages:send"))).toHaveLength(2);
-    await expect(new FcmSink(sa, async () => [], fetchFn).send("u1", { channel: "normal" as never, title: "a", body: "b" })).rejects.toThrow();
+    await expect(new FcmSink(sa, async () => [], fetchFn).send("u1", { channel: "notification", title: "a", body: "b" })).rejects.toThrow();
   });
 });
