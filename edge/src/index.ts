@@ -7,8 +7,11 @@ import { InMemoryRepo, PgRepo, type CommitmentRepo } from "../../server/src/db/r
 import pg from "pg";
 import { FakeMailGateway } from "../../server/src/core/mail.js";
 import { ReplyService, RecipientBlockedError } from "../../server/src/core/reply.js";
-import { AuditChain } from "../../server/src/core/audit.js";
+import { ActionService } from "../../server/src/core/actions.js";
+import { SecretBox } from "../../server/src/core/crypto.js";
+import { bearer, issueToken, verifyToken } from "../../server/src/core/auth.js";
 import { DEFAULT_SETTINGS, FeatureDisabledError } from "../../server/src/core/settings.js";
+import { MemoryActionStore, MemoryAuditStore } from "../../server/src/db/stores.js";
 import { InMemoryReminderStore } from "../../server/src/worker/reminderStore.js";
 import { FakeSink, ReminderService } from "../../server/src/worker/reminderService.js";
 
@@ -19,8 +22,17 @@ import { FakeSink, ReminderService } from "../../server/src/worker/reminderServi
 type Env = Record<string, string | undefined>;
 const memRepo = new InMemoryRepo();
 const mail = new FakeMailGateway();
-const audit = new AuditChain();
-const replies = new ReplyService({ mail, audit, settings: () => DEFAULT_SETTINGS, now: () => Date.now() });
+const audit = new MemoryAuditStore();
+const actionStore = new MemoryActionStore();
+// Workers melarang nilai acak di lingkup global: layanan dibuat saat permintaan pertama.
+let lazy: { actions: ActionService; replies: ReplyService } | null = null;
+function services(env: Env) {
+  if (!lazy) {
+    const actions = new ActionService({ audit, store: actionStore, box: new SecretBox(env.JWT_SECRET!), settings: () => DEFAULT_SETTINGS, now: () => Date.now() });
+    lazy = { actions, replies: new ReplyService({ mail, actions, settings: () => DEFAULT_SETTINGS }) };
+  }
+  return lazy;
+}
 const reminderStore = new InMemoryReminderStore();
 
 type Vars = { repo: CommitmentRepo };
@@ -32,19 +44,27 @@ app.use("*", async (c, next) => {
   c.set("repo", new PgRepo(pool));
   try { await next(); } finally { c.executionCtx.waitUntil(pool.end()); }
 });
-const uid = (c: { req: { header: (k: string) => string | undefined } }) => c.req.header("x-user-id") ?? null;
+const uid = (c: { env: Env; req: { header: (k: string) => string | undefined } }) => {
+  const t = bearer(c.req.header("authorization"));
+  return t ? (verifyToken(c.env.JWT_SECRET!, t)?.sub ?? null) : null;
+};
 
+app.use("*", async (c, next) => {
+  if (c.req.path !== "/health" && (c.env.JWT_SECRET?.length ?? 0) < 32) return c.json({ error: "JWT_SECRET belum diatur" }, 503);
+  await next();
+});
 app.get("/health", (c) => c.json({ ok: true, service: "edge" }));
 app.get("/demo/profiles", (c) => c.json({ profiles: listProfiles() }));
 app.post("/demo/session", async (c) => {
   const b = (await c.req.json().catch(() => null)) as { profile?: unknown } | null;
   if (typeof b?.profile !== "string" || !isDemoProfile(b.profile)) return c.json({ error: "profil demo tidak dikenal" }, 400);
-  return c.json(await seedDemo(b.profile, { repo: c.get("repo"), mail, now: new Date() }));
+  const seeded = await seedDemo(b.profile, { repo: c.get("repo"), mail, now: new Date() });
+  return c.json({ ...seeded, ...issueToken(c.env.JWT_SECRET!, seeded.userId, "demo") });
 });
 
 const Capture = z.object({ maskedText: z.string().min(1).max(8000), kind: z.enum(["notification", "share", "email"]), externalRef: z.string().max(200).optional() });
 app.post("/capture", async (c) => {
-  const userId = uid(c); if (!userId) return c.json({ error: "x-user-id diperlukan" }, 401);
+  const userId = uid(c); if (!userId) return c.json({ error: "token tidak ada atau kedaluwarsa" }, 401);
   const body = Capture.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: "isi permintaan tidak valid" }, 400);
   const router = buildRouterFromEnv(c.env, fetch, undefined, c.env.DEMO_FALLBACK === "0" ? undefined : new DemoLlmClient());
@@ -56,23 +76,23 @@ app.post("/capture", async (c) => {
   }
 });
 app.get("/commitments", async (c) => {
-  const userId = uid(c); if (!userId) return c.json({ error: "x-user-id diperlukan" }, 401);
+  const userId = uid(c); if (!userId) return c.json({ error: "token tidak ada atau kedaluwarsa" }, 401);
   const d = c.req.query("direction"); const s = c.req.query("status");
   return c.json({ commitments: await c.get("repo").list(userId, { ...(d === "saya" || d === "mereka" ? { direction: d } : {}), ...(s ? { status: s as "PROPOSED" } : {}) }) });
 });
 app.post("/commitments/:id/decision", async (c) => {
-  const userId = uid(c); if (!userId) return c.json({ error: "x-user-id diperlukan" }, 401);
+  const userId = uid(c); if (!userId) return c.json({ error: "token tidak ada atau kedaluwarsa" }, 401);
   const b = z.object({ decision: z.enum(["approve", "reject"]) }).safeParse(await c.req.json().catch(() => null));
   if (!b.success) return c.json({ error: "isi permintaan tidak valid" }, 400);
   const out = await c.get("repo").decide(userId, c.req.param("id"), b.data.decision);
   return out ? c.json(out) : c.json({ error: "komitmen tidak ditemukan atau sudah diputuskan" }, 404);
 });
 app.post("/replies/propose", async (c) => {
-  const userId = uid(c); if (!userId) return c.json({ error: "x-user-id diperlukan" }, 401);
+  const userId = uid(c); if (!userId) return c.json({ error: "token tidak ada atau kedaluwarsa" }, 401);
   const b = z.object({ sourceMessageId: z.string().min(1), body: z.string().min(1).max(5000), to: z.array(z.string()).optional() }).safeParse(await c.req.json().catch(() => null));
   if (!b.success) return c.json({ error: "isi permintaan tidak valid" }, 400);
   try {
-    return c.json(await replies.propose({ userId, sourceMessageId: b.data.sourceMessageId, body: b.data.body, ...(b.data.to ? { to: b.data.to } : {}) }));
+    return c.json(await services(c.env).replies.propose({ userId, sourceMessageId: b.data.sourceMessageId, body: b.data.body, ...(b.data.to ? { to: b.data.to } : {}) }));
   } catch (e) {
     if (e instanceof FeatureDisabledError) return c.json({ error: "draf dan kirim balasan dimatikan pengguna" }, 403);
     if (e instanceof RecipientBlockedError) return c.json({ error: e.message }, 422);
@@ -80,12 +100,15 @@ app.post("/replies/propose", async (c) => {
   }
 });
 app.post("/actions/:id/decision", async (c) => {
-  const userId = uid(c); if (!userId) return c.json({ error: "x-user-id diperlukan" }, 401);
+  const userId = uid(c); if (!userId) return c.json({ error: "token tidak ada atau kedaluwarsa" }, 401);
   const b = z.object({ channel: z.enum(["voice", "popup"]), decision: z.enum(["approve", "reject", "modify", "ambiguous"]) }).safeParse(await c.req.json().catch(() => null));
   if (!b.success) return c.json({ error: "isi permintaan tidak valid" }, 400);
-  return c.json({ messages: await replies.decide(c.req.param("id"), b.data.channel, b.data.decision) });
+  return c.json({ messages: await services(c.env).actions.decide(userId, c.req.param("id"), b.data.channel, b.data.decision) });
 });
-app.get("/audit/verify", (c) => c.json({ entries: audit.entries.length, ...audit.verify() }));
+app.get("/audit/verify", async (c) => {
+  const userId = uid(c); if (!userId) return c.json({ error: "token tidak ada atau kedaluwarsa" }, 401);
+  return c.json(await audit.verify(userId));
+});
 
 export default {
   fetch: app.fetch,

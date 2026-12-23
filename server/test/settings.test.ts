@@ -3,7 +3,7 @@ import { assertReplyDraftingEnabled, DEFAULT_SETTINGS, FeatureDisabledError } fr
 
 describe("saklar pengguna", () => {
   it("bawaan: suara dan draf balasan menyala", () => {
-    expect(DEFAULT_SETTINGS).toEqual({ voiceEnabled: true, replyDraftingEnabled: true });
+    expect(DEFAULT_SETTINGS).toMatchObject({ voiceEnabled: true, replyDraftingEnabled: true });
     expect(() => assertReplyDraftingEnabled(DEFAULT_SETTINGS)).not.toThrow();
   });
   it("draf dan kirim balasan ditolak saat dimatikan", () => {

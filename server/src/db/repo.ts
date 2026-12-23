@@ -29,6 +29,8 @@ export interface Commitment {
 }
 
 export interface TaskRow { id: string; commitmentId: string; title: string; dueAt?: Date; estMinutes?: number; status: string }
+export interface OpenTask { id: string; title: string; dueAt?: Date; estMinutes?: number; priority: number; context?: string }
+export interface NewTask { title: string; dueAt?: Date; estMinutes?: number; priority?: number; context?: string }
 
 export interface SourceInput { kind: string; externalRef: string; maskedText: string }
 
@@ -40,6 +42,10 @@ export interface CommitmentRepo {
   list(userId: string, opts?: { direction?: Direction; status?: CommitmentStatus }): Promise<Commitment[]>;
   /** Setuju: komitmen menjadi ACTIVE dan tugas dibuat (FR-CAP-03). Tolak: REJECTED. */
   decide(userId: string, commitmentId: string, decision: "approve" | "reject"): Promise<{ commitment: Commitment; task?: TaskRow } | null>;
+  /** Tugas yang harus dikerjakan pengguna sendiri (janji pihak lain tidak membebani kapasitas). */
+  listOpenTasks(userId: string): Promise<OpenTask[]>;
+  createTask(userId: string, t: NewTask): Promise<OpenTask>;
+  completeTask(userId: string, taskId: string): Promise<boolean>;
 }
 
 // ---------------------------------------------------------------- memori (uji dan mode demo)
@@ -78,7 +84,28 @@ export class InMemoryRepo implements CommitmentRepo {
     const task: TaskRow = { id: this.id("tsk"), commitmentId: c.id, title: c.title, status: "OPEN",
       ...(c.dueAt ? { dueAt: c.dueAt } : {}), ...(c.estMinutes ? { estMinutes: c.estMinutes } : {}) };
     this.tasks.push(task);
+    this.owners.set(task.id, { userId, priority: 2, mine: c.direction === "saya", ...(c.context ? { context: c.context } : {}) });
     return { commitment: c, task };
+  }
+  private owners = new Map<string, { userId: string; priority: number; mine: boolean; context?: string }>();
+  async listOpenTasks(userId: string): Promise<OpenTask[]> {
+    return this.tasks.flatMap((t) => {
+      const o = this.owners.get(t.id);
+      if (!o || o.userId !== userId || !o.mine || t.status !== "OPEN") return [];
+      return [{ id: t.id, title: t.title, priority: o.priority, ...(t.dueAt ? { dueAt: t.dueAt } : {}), ...(t.estMinutes ? { estMinutes: t.estMinutes } : {}), ...(o.context ? { context: o.context } : {}) }];
+    });
+  }
+  async createTask(userId: string, t: NewTask): Promise<OpenTask> {
+    const row: TaskRow = { id: this.id("tsk"), commitmentId: "", title: t.title, status: "OPEN", ...(t.dueAt ? { dueAt: t.dueAt } : {}), ...(t.estMinutes ? { estMinutes: t.estMinutes } : {}) };
+    this.tasks.push(row);
+    this.owners.set(row.id, { userId, priority: t.priority ?? 2, mine: true, ...(t.context ? { context: t.context } : {}) });
+    return { id: row.id, title: t.title, priority: t.priority ?? 2, ...(t.dueAt ? { dueAt: t.dueAt } : {}), ...(t.estMinutes ? { estMinutes: t.estMinutes } : {}), ...(t.context ? { context: t.context } : {}) };
+  }
+  async completeTask(userId: string, taskId: string) {
+    const t = this.tasks.find((x) => x.id === taskId);
+    if (!t || this.owners.get(taskId)?.userId !== userId || t.status !== "OPEN") return false;
+    t.status = "DONE";
+    return true;
   }
 }
 
@@ -153,7 +180,7 @@ export class PgRepo implements CommitmentRepo {
     try {
       await c.query("BEGIN");
       const cur = await c.query(
-        `UPDATE commitments SET status=$3 WHERE id=$1 AND user_id=$2 AND status='PROPOSED' RETURNING *`,
+        `UPDATE commitments SET status=$3 WHERE id::text=$1 AND user_id=$2 AND status='PROPOSED' RETURNING *`,
         [commitmentId, userId, decision === "approve" ? "ACTIVE" : "REJECTED"]);
       if (!cur.rows[0]) { await c.query("ROLLBACK"); return null; }
       const commitment = toCommitment(cur.rows[0]);
@@ -175,5 +202,27 @@ export class PgRepo implements CommitmentRepo {
     } finally {
       c.release();
     }
+  }
+
+  private toTask = (r: Row): OpenTask => ({
+    id: String(r.id), title: String(r.title), priority: r.priority == null ? 2 : Number(r.priority),
+    ...(r.due_at ? { dueAt: new Date(String(r.due_at)) } : {}), ...(r.est_minutes != null ? { estMinutes: Number(r.est_minutes) } : {}),
+    ...(r.context ? { context: String(r.context) } : {}),
+  });
+  async listOpenTasks(userId: string) {
+    const r = await this.pool.query(
+      `SELECT t.* FROM tasks t LEFT JOIN commitments c ON c.id = t.commitment_id
+       WHERE t.user_id=$1 AND t.status='OPEN' AND COALESCE(c.direction,'saya')='saya' ORDER BY t.due_at NULLS LAST`, [userId]);
+    return r.rows.map(this.toTask);
+  }
+  async createTask(userId: string, t: NewTask) {
+    const r = await this.pool.query(
+      `INSERT INTO tasks (user_id, title, priority, due_at, est_minutes, status, context) VALUES ($1,$2,$3,$4,$5,'OPEN',$6) RETURNING *`,
+      [userId, t.title, t.priority ?? 2, t.dueAt ?? null, t.estMinutes ?? null, t.context ?? null]);
+    return this.toTask(r.rows[0]);
+  }
+  async completeTask(userId: string, taskId: string) {
+    const r = await this.pool.query(`UPDATE tasks SET status='DONE' WHERE id::text=$1 AND user_id=$2 AND status='OPEN'`, [taskId, userId]);
+    return (r.rowCount ?? 0) > 0;
   }
 }

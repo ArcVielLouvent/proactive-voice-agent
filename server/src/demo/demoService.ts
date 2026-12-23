@@ -1,6 +1,7 @@
 import { DEMO_BANNER, DEMO_PROFILES, type DemoProfileId } from "./profiles.js";
 import type { CommitmentRepo } from "../db/repo.js";
 import { FakeMailGateway } from "../core/mail.js";
+import { FakeCalendarGateway } from "../core/calendar.js";
 import type { LlmClient, LlmRequest } from "../core/router.js";
 
 /** Mode demo (UC-17, FR-DEMO-01 sampai 03): akun demo, data sintetis, dan fallback model berlabel. */
@@ -12,11 +13,15 @@ export function listProfiles() {
   }));
 }
 
-export async function seedDemo(profile: DemoProfileId, deps: { repo: CommitmentRepo; mail: FakeMailGateway; now: Date }) {
+export async function seedDemo(profile: DemoProfileId, deps: { repo: CommitmentRepo; mail: FakeMailGateway; calendar?: FakeCalendarGateway; now: Date }) {
   const p = DEMO_PROFILES[profile];
   const userId = await deps.repo.createDemoUser(profile);
   for (const m of p.messages) {
-    deps.mail.add({ id: m.id, channel: m.channel, senderName: m.senderName, senderAddress: m.senderAddress, snippet: m.snippet, ...(m.subject ? { subject: m.subject } : {}) });
+    deps.mail.add({ id: m.id, channel: m.channel, senderName: m.senderName, senderAddress: m.senderAddress, snippet: m.snippet, ...(m.subject ? { subject: m.subject } : {}) }, userId);
+  }
+  for (const e of p.events) {
+    const start = new Date(deps.now.getTime() + e.startOffsetMinutes * 60_000);
+    deps.calendar?.add(userId, { id: e.id, title: e.title, start, end: new Date(+start + 60 * 60_000), isHost: e.isHost, attendeeCount: e.attendeeCount, hasConference: false, hasDescription: e.hasDescription, hasDocs: e.hasDocs, busy: true });
   }
   return {
     userId,

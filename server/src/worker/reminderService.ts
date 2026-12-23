@@ -60,7 +60,8 @@ export class ReminderService {
   async tick(now: Date): Promise<{ delivered: number; deferred: number; held: number; expired: number }> {
     const out = { delivered: 0, deferred: 0, held: 0, expired: 0 };
     for (const r of await this.d.store.due(now)) {
-      const meta = await this.d.meta.get(r.userId, r.eventId);
+      let meta: EventMeta | null;
+      try { meta = await this.d.meta.get(r.userId, r.eventId); } catch { out.deferred++; continue; }
       if (!meta || meta.start <= now) { await this.d.store.setStatus(r.id, "CANCELLED"); out.expired++; continue; } // event berubah atau sudah mulai
       const ctx = this.d.users(r.userId);
       const g = ctx.gate();
@@ -69,7 +70,14 @@ export class ReminderService {
       if (res.action === "DEFER") { out.deferred++; continue; } // coba lagi pada tick berikutnya selama event belum mulai
       if (res.action === "HOLD_TO_BRIEFING") { await this.d.store.setStatus(r.id, "HELD"); out.held++; continue; }
       const text = buildReminderText(meta, r, this.d.tz ?? 420);
-      await this.d.sink.send(r.userId, { channel: res.channel, ...text });
+      try {
+        await this.d.sink.send(r.userId, { channel: res.channel, ...text });
+      } catch (e) {
+        // tetap terjadwal dan dicoba lagi; satu kegagalan tidak menghentikan pengingat lain
+        console.error("kirim pengingat gagal", r.id, e instanceof Error ? e.message : e);
+        out.deferred++;
+        continue;
+      }
       await this.d.store.setStatus(r.id, "SENT");
       out.delivered++;
     }

@@ -3,9 +3,9 @@ import { DEMO_PROFILES } from "../src/demo/profiles.js";
 import { DemoLlmClient, listProfiles } from "../src/demo/demoService.js";
 import { captureFromMaskedText } from "../src/core/capture.js";
 import { InMemoryRepo } from "../src/db/repo.js";
-import { FakeMailGateway } from "../src/core/mail.js";
 import { ModelRouter, LlmHttpError, type LlmClient } from "../src/core/router.js";
 import { buildApp } from "../src/api/app.js";
+import { createServices } from "../src/services.js";
 import { mask } from "../src/core/privacy.js";
 
 const NOW = new Date("2026-12-21T03:00:00Z");
@@ -47,14 +47,20 @@ describe("mode demo", () => {
     expect(JSON.parse(out)).toEqual({ commitments: [] });
   });
   it("API: daftar profil dan sesi demo menyiapkan pesan; profil tidak dikenal ditolak", async () => {
-    const mail = new FakeMailGateway();
-    const app = await buildApp({ repo: new InMemoryRepo(), demoMail: mail, now: () => NOW });
+    const svc = createServices({}, { now: () => NOW });
+    const mail = svc.demoMail;
+    const app = await buildApp(svc, { now: () => NOW });
     expect((await app.inject({ method: "GET", url: "/demo/profiles" })).json().profiles).toHaveLength(4);
     const r = await app.inject({ method: "POST", url: "/demo/session", payload: { profile: "founder" } });
     expect(r.statusCode).toBe(200);
     const body = r.json();
     expect(body.banner).toContain("sintetis");
     expect(body.userId).toMatch(/^demo-founder-/);
+    // sesi demo memberi token yang langsung bisa dipakai
+    const auth = { authorization: `Bearer ${body.token}` };
+    const brief = await app.inject({ method: "GET", url: "/briefing", headers: auth });
+    expect(brief.statusCode).toBe(200);
+    expect(brief.json().events.length).toBeGreaterThan(0);
     expect(body.messages).toHaveLength(2);
     expect(body.messages[0].maskedText).toBeTruthy();
     expect(await mail.getMessage(body.userId, "dm-fdr-1")).not.toBeNull();

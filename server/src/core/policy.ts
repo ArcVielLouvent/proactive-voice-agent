@@ -13,6 +13,7 @@ export type Status =
   | "AWAITING_FIRST"
   | "AWAITING_FINAL"
   | "APPROVED"
+  | "EXECUTING"
   | "EXECUTED"
   | "REJECTED"
   | "EXPIRED"
@@ -83,7 +84,7 @@ export function applyDecision(
 }
 
 export function isTerminal(s: Status): boolean {
-  return s === "EXECUTED" || s === "REJECTED" || s === "EXPIRED" || s === "FAILED";
+  return s === "EXECUTING" || s === "EXECUTED" || s === "REJECTED" || s === "EXPIRED" || s === "FAILED";
 }
 
 /** Gerbang terakhir sebelum adapter tool menulis ke dunia luar (FR-APPR-02). */

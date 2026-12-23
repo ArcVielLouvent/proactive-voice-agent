@@ -24,4 +24,9 @@ export const PARAMS = {
   digest: { maxSeconds: 30, maxGroups: 3, wordsPerSecond: 2.5 },
   contextStack: { depth: 3, staleMs: 10 * 60_000 },
   listenWindowMs: 8000,
+  /** waktu aktif harian bawaan (menit sejak tengah malam) dan istirahat siang; dapat diubah pengguna */
+  day: { startMin: 8 * 60, endMin: 21 * 60, breakStartMin: 12 * 60, breakEndMin: 13 * 60 },
+  slotBufferMin: 15,
+  minBlockMin: 25,
+  rateLimitPerMin: { api: 120, demoSession: 10, model: 30 },
 } as const;

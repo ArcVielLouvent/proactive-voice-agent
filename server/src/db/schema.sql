@@ -290,7 +290,6 @@ CREATE TABLE IF NOT EXISTS reminders (
   job_id uuid REFERENCES jobs(id) ON DELETE SET NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS pending_actions_idem_uk ON pending_actions (idempotency_key);
 CREATE INDEX IF NOT EXISTS commitments_user_status_idx ON commitments (user_id, status);
 CREATE INDEX IF NOT EXISTS reminders_fire_idx ON reminders (status, fire_at);
 CREATE INDEX IF NOT EXISTS audit_logs_user_idx ON audit_logs (user_id);
@@ -300,3 +299,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS sources_user_ref_uk ON sources (user_id, kind,
 CREATE UNIQUE INDEX IF NOT EXISTS commitments_source_title_uk ON commitments (user_id, source_id, title);
 
 CREATE UNIQUE INDEX IF NOT EXISTS reminders_unique_uk ON reminders (user_id, source_type, source_id, lead_label, fire_at);
+
+-- Tambahan 23 Des 2026: aksi tertunda dan audit tahan restart, saklar dibaca server, akun Google.
+ALTER TABLE preferences ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT 'Asia/Jakarta';
+ALTER TABLE preferences ADD COLUMN IF NOT EXISTS day_start_min integer NOT NULL DEFAULT 480;
+ALTER TABLE preferences ADD COLUMN IF NOT EXISTS day_end_min integer NOT NULL DEFAULT 1260;
+CREATE UNIQUE INDEX IF NOT EXISTS preferences_user_uk ON preferences (user_id);
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq bigint;
+CREATE UNIQUE INDEX IF NOT EXISTS audit_logs_seq_uk ON audit_logs (user_id, seq);
+-- Satu kunci hanya boleh sekali dieksekusi (BR-08), termasuk setelah server restart.
+DROP INDEX IF EXISTS pending_actions_idem_uk;
+CREATE UNIQUE INDEX IF NOT EXISTS pending_actions_exec_uk ON pending_actions (user_id, idempotency_key) WHERE status IN ('EXECUTING','EXECUTED');
+CREATE UNIQUE INDEX IF NOT EXISTS google_accounts_sub_uk ON google_accounts (google_sub);
+CREATE UNIQUE INDEX IF NOT EXISTS google_accounts_user_uk ON google_accounts (user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS devices_token_uk ON devices (fcm_token);

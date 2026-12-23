@@ -12,6 +12,7 @@ const digest = (prev: string, seq: number, event: string, detail: string, at: nu
 
 export class AuditChain {
   readonly entries: AuditEntry[] = [];
+  static hashOf = digest;
 
   append(event: string, detail: string, at: number): AuditEntry {
     const prev = this.entries.length ? this.entries[this.entries.length - 1]!.hash : GENESIS;

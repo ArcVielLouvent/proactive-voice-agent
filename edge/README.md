@@ -8,4 +8,6 @@ Terbukti juga (22 Des): Worker tersambung ke Postgres 16 sungguhan lewat TCP (`p
 
 Belum terbukti: batas 10 ms CPU per permintaan di paket gratis Cloudflare (runtime lokal tidak menegakkannya), koneksi ke Neon (TLS) dari Workers, penyimpanan pengingat Postgres di `scheduled`, Cron Trigger (dikonfigurasi, belum diuji), dan deploy ke Cloudflare.
 
+23 Des: rute data kini memakai token `Authorization: Bearer` (diperoleh dari `/demo/session`); `JWT_SECRET` minimal 32 karakter wajib (lokal: `.dev.vars`, produksi: `wrangler secret put JWT_SECRET`). Diuji ulang di workerd lokal: sesi demo, usul balasan, dan penolakan header lama.
+
 Langkah bila dilanjutkan: ganti `InMemoryRepo` dan `InMemoryReminderStore` dengan versi Postgres (koneksi baru per permintaan; Neon tier gratis), isi secret API model, lalu `wrangler deploy`.

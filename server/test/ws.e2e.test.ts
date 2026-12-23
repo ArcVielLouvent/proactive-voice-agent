@@ -2,19 +2,22 @@ import { describe, it, expect } from "vitest";
 import { buildApp } from "../src/api/app.js";
 import { ReplyService } from "../src/core/reply.js";
 import { FakeMailGateway } from "../src/core/mail.js";
-import { AuditChain } from "../src/core/audit.js";
 import { DEFAULT_SETTINGS } from "../src/core/settings.js";
+import { issueToken } from "../src/core/auth.js";
+import { createServices } from "../src/services.js";
 
 const SRC = { id: "m1", channel: "gmail" as const, senderName: "Bu Rina", senderAddress: "rina@kampus.ac.id", snippet: "Mohon kirim revisi laporan", subject: "Revisi" };
-const H = { "x-user-id": "u1" };
+const SECRET = "rahasia-uji-yang-panjangnya-lebih-dari-32-karakter";
+const H = { authorization: `Bearer ${issueToken(SECRET, "u1", "google").token}` };
 
 async function setup(settings = DEFAULT_SETTINGS) {
-  const mail = new FakeMailGateway({ m1: SRC });
-  const audit = new AuditChain();
-  const replies = new ReplyService({ mail, audit, settings: () => settings, now: () => Date.now() });
-  const app = await buildApp({ replies });
+  const svc = createServices({ JWT_SECRET: SECRET });
+  await svc.settings.update("u1", settings);
+  svc.demoMail.add(SRC);
+  const app = await buildApp(svc);
   await app.ready();
-  return { app, mail, audit };
+  const audit = { verify: () => svc.audit.verify("u1") };
+  return { app, mail: svc.demoMail, audit, svc };
 }
 const nextMsg = (ws: { once: (e: string, f: (d: Buffer) => void) => void }) =>
   new Promise<Record<string, unknown>>((res) => ws.once("message", (d) => res(JSON.parse(d.toString()))));
@@ -26,7 +29,7 @@ describe("end-to-end lewat REST dan WebSocket", () => {
     expect(prop.statusCode).toBe(200);
     const actionId = prop.json().actionId as string;
 
-    const ws = await app.injectWS("/ws");
+    const ws = await app.injectWS("/ws", { headers: H });
     ws.send(JSON.stringify({ type: "approval.voice", actionId, decision: "approve" }));
     const final = await nextMsg(ws);
     expect(final.type).toBe("approval.request");
@@ -41,7 +44,7 @@ describe("end-to-end lewat REST dan WebSocket", () => {
     const done = await nextMsg(ws);
     expect(done).toMatchObject({ type: "action.result", status: "EXECUTED" });
     expect(mail.sent).toHaveLength(1);
-    expect(audit.verify().ok).toBe(true);
+    expect((await audit.verify()).ok).toBe(true);
     ws.terminate();
     await app.close();
   });
@@ -57,7 +60,7 @@ describe("end-to-end lewat REST dan WebSocket", () => {
   });
   it("pesan WebSocket tidak valid ditolak", async () => {
     const { app } = await setup();
-    const ws = await app.injectWS("/ws");
+    const ws = await app.injectWS("/ws", { headers: H });
     ws.send(JSON.stringify({ type: "hack" }));
     expect(await nextMsg(ws)).toMatchObject({ type: "error", code: "BAD_MESSAGE" });
     ws.terminate();

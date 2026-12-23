@@ -3,6 +3,8 @@ import { captureFromMaskedText } from "../src/core/capture.js";
 import { InMemoryRepo } from "../src/db/repo.js";
 import { ModelRouter, type LlmClient } from "../src/core/router.js";
 import { buildApp } from "../src/api/app.js";
+import { createServices } from "../src/services.js";
+import { issueToken } from "../src/core/auth.js";
 
 const reply = JSON.stringify({ commitments: [
   { title: "Kumpulkan laporan praktikum", direction: "saya", counterpart: "Bu Rina", dueIso: "2026-12-21T16:59:00+07:00", estimateMinutes: 90, confidence: 0.9, context: "kuliah" },
@@ -55,8 +57,9 @@ describe("alur tangkap", () => {
 });
 
 describe("API tangkap", () => {
-  const mk = async () => buildApp({ router: router(), repo: new InMemoryRepo(), now: () => NOW });
-  const H = { "x-user-id": "u1" };
+  const SECRET = "rahasia-uji-yang-panjangnya-lebih-dari-32-karakter";
+  const mk = async (r = router()) => buildApp(createServices({ JWT_SECRET: SECRET }, { router: r, now: () => NOW }), { now: () => NOW });
+  const H = { authorization: `Bearer ${issueToken(SECRET, "u1", "google", NOW.getTime()).token}` };
   it("menolak tanpa identitas dan isi tidak valid", async () => {
     const app = await mk();
     expect((await app.inject({ method: "POST", url: "/capture", payload: { maskedText: "a", kind: "share" } })).statusCode).toBe(401);
@@ -78,14 +81,9 @@ describe("API tangkap", () => {
   });
   it("kegagalan model dilaporkan jujur (502), bukan sukses palsu", async () => {
     const bad = new ModelRouter({ U: [client("bukan json {")], P: [client("bukan json {")], B: [], BG: [] });
-    const app = await buildApp({ router: bad, repo: new InMemoryRepo() });
+    const app = await mk(bad);
     const r = await app.inject({ method: "POST", url: "/capture", headers: H, payload: { maskedText: "x", kind: "share" } });
     expect(r.statusCode).toBe(502);
-    await app.close();
-  });
-  it("tanpa konfigurasi: 503", async () => {
-    const app = await buildApp();
-    expect((await app.inject({ method: "POST", url: "/capture", headers: H, payload: { maskedText: "x", kind: "share" } })).statusCode).toBe(503);
     await app.close();
   });
 });
