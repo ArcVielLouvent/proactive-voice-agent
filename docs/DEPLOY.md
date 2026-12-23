@@ -18,4 +18,11 @@ Server harus hidup terus sampai 19 Januari 2027, termasuk Worker pengingat. Menu
 - **Render gratis** hanya bila ditambah pengetik berkala (ping) agar tidak tidur; rapuh dan tidak dianjurkan untuk Worker pengingat.
 - **Postgres**: Neon (tier gratis) atau database terkelola dari penyedia hosting.
 
-Setelah hosting dipilih: isi variabel lingkungan sesuai `.env.example`, terapkan `schema.sql`, lalu arahkan APK ke URL server.
+Setelah hosting dipilih: isi variabel lingkungan sesuai `.env.example` (`JWT_SECRET` wajib; `TOKEN_ENC_KEY` wajib bila Google aktif), terapkan `schema.sql` (aman dijalankan ulang), lalu arahkan APK ke URL server HTTPS.
+
+## Menyambungkan Google (belum pernah diuji dengan akun asli)
+1. Google Cloud Console: aktifkan Gmail API dan Calendar API.
+2. OAuth consent screen mode Testing; daftarkan akun penguji. Scope: `gmail.readonly`, `gmail.send`, `calendar.events`.
+3. Buat OAuth client jenis Web (untuk server) dan jenis Android (package `dev.kurotech.voiceagent` + SHA-1 kunci penanda tangan).
+4. Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` (client Web) di server.
+5. Aplikasi Android mengirim `idToken` dan `serverAuthCode` ke `POST /auth/google` (lihat `docs/TUGAS_TIM.md`, tugas A1).

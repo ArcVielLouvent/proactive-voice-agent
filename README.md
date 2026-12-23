@@ -2,7 +2,7 @@
 
 Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, dan menindaklanjuti komitmen pengguna, dengan persetujuan lisan sebelum setiap aksi yang mengubah sesuatu. Entri Tech League 2026 GDGoC IPB, cabang Software Development. Nama produk belum ditetapkan (nama repositori adalah nama kerja).
 
-> **Status: kerangka awal (template kode).** Yang sudah ada dan teruji: inti logika server (125 uji) dan skema PostgreSQL (27 tabel). Yang belum: integrasi Google, model bahasa, aplikasi Android penuh (hanya layar uji cepat). Lihat [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status (23 Des 2026): server berjalan dengan data demo; aplikasi Android masih layar dasar.** Teruji otomatis: autentikasi token, tangkap komitmen, Buku Komitmen, persetujuan R1 sampai R3, deteksi bentrok, rencana hari, penasihat kapasitas, Daily Briefing, libur nasional, dan perintah bebas (dengan model tiruan). Adapter Google (OAuth, Gmail, Calendar) dan FCM sudah ditulis tetapi **belum pernah diuji dengan layanan asli**. Belum ada: suara, bubble, dan deploy. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
 
 ## 1. Project header
 
@@ -27,7 +27,7 @@ Spesifikasi lengkap: [docs/SRS_v1.7.pdf](docs/SRS_v1.7.pdf) (SRS-GDGoC-001 v1.7,
 | Android | Kotlin native (kerangka dan layar spike) |
 | Server | TypeScript, Node.js 20+, Fastify, zod, vitest |
 | Basis data | PostgreSQL 16 (skema di `server/src/db/schema.sql`) |
-| Model | Groq (Llama 3.1 8B, gpt-oss-120B), Gemini, OpenRouter free (via router; klien belum tersambung) |
+| Model | Groq, Gemini, OpenRouter free lewat router (belum diuji dengan kunci asli) |
 | CI | GitHub Actions (uji server, build dan uji unit Android) |
 
 ## 4. System prerequisites
@@ -47,7 +47,7 @@ Lihat [.env.example](.env.example). Minimal untuk server saat ini: `DATABASE_URL
 # server
 cd server
 npm install
-npm test            # 125 uji inti logika
+npm test            # uji server (uji Postgres ikut bila TEST_DATABASE_URL diisi)
 npm run typecheck
 docker compose -f ../docker-compose.yml up -d db
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/voiceagent npm run migrate
@@ -65,11 +65,16 @@ curl "http://localhost:8080/capacity?capacity=480&load=450"   # {"ring":"red"}  
 
 Ambang cincin: hijau sampai 0,70, kuning sampai 0,90, merah di atasnya (nilai awal usulan, `server/src/core/params.ts`).
 
-WebSocket `/ws` menerima pesan `session.start`, `barge_in`, `approval.voice`, `approval.popup` (lihat `server/src/api/messages.ts`).
+```bash
+TOKEN=$(curl -s -XPOST localhost:8080/demo/session -H 'content-type: application/json' -d '{"profile":"mahasiswa"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
+curl -s localhost:8080/briefing -H "authorization: Bearer $TOKEN"
+```
+
+Seluruh rute dan pesan WebSocket: [docs/API.md](docs/API.md).
 
 ## 8. Demo credentials
 
-Belum tersedia. Mode demo dengan akun penguji dan data sintetis (UC-17) dikerjakan pada Irisan 4. **Semua data demo wajib sintetis.**
+Tidak perlu kata sandi: `POST /demo/session` memberi token untuk empat profil sintetis (mahasiswa, karyawan, founder, freelancer). **Semua data demo wajib sintetis.**
 
 ## 9. License and acknowledgments
 
