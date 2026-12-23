@@ -7,10 +7,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Klien HTTP ke server (tanpa pustaka tambahan). Identitas sementara lewat header x-user-id
- * sampai JWT tersambung. Dipanggil dari thread latar belakang, bukan thread UI.
+ * Klien HTTP ke server (tanpa pustaka tambahan). Identitas lewat token berumur pendek
+ * (`Authorization: Bearer`). Dipanggil dari thread latar belakang, bukan thread UI.
  */
-class ApiClient(baseUrl: String, private val userId: String? = null, private val timeoutMs: Int = 15_000) {
+class ApiClient(baseUrl: String, private val token: String? = null, private val timeoutMs: Int = 15_000) {
     private val base = baseUrl.trimEnd('/')
 
     internal fun request(method: String, path: String, json: JSONObject? = null): String {
@@ -20,7 +20,7 @@ class ApiClient(baseUrl: String, private val userId: String? = null, private val
             conn.connectTimeout = timeoutMs
             conn.readTimeout = timeoutMs
             conn.setRequestProperty("accept", "application/json")
-            if (userId != null) conn.setRequestProperty("x-user-id", userId)
+            if (!token.isNullOrEmpty()) conn.setRequestProperty("authorization", "Bearer $token")
             if (json != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("content-type", "application/json")
@@ -48,6 +48,17 @@ class ApiClient(baseUrl: String, private val userId: String? = null, private val
         return parseCommitments(JSONObject(request("POST", "/capture", body)).getJSONArray("created"))
     }
 
+    /** Saklar di HP harus juga berlaku di server (FR-VOICE-12, FR-REPLY-01). */
+    fun updateSettings(voiceEnabled: Boolean, replyDraftingEnabled: Boolean) {
+        request("PUT", "/settings", JSONObject().put("voiceEnabled", voiceEnabled).put("replyDraftingEnabled", replyDraftingEnabled))
+    }
+
+    /** Perintah bebas (teks hasil suara atau ketikan). Kalimat dan permintaan persetujuan dikembalikan berurutan. */
+    fun command(text: String): List<ServerMsg> = parseMessages(JSONObject(request("POST", "/command", JSONObject().put("text", text))))
+
+    /** Kalimat Daily Briefing yang siap dibacakan. */
+    fun briefing(): String = JSONObject(request("GET", "/briefing")).getString("spoken")
+
     fun commitments(direction: String? = null, status: String? = null): List<Commitment> {
         val q = listOfNotNull(direction?.let { "direction=" + URLEncoder.encode(it, "UTF-8") }, status?.let { "status=" + URLEncoder.encode(it, "UTF-8") })
             .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
@@ -63,9 +74,13 @@ class ApiClient(baseUrl: String, private val userId: String? = null, private val
 
     /** channel: "popup" untuk ketukan di layar, "voice" untuk ucapan. Tahap akhir R3 hanya menerima ketukan. */
     fun decideAction(actionId: String, channel: String, decision: String): List<ServerMsg> {
-        val arr: JSONArray = JSONObject(
+        return parseMessages(JSONObject(
             request("POST", "/actions/${URLEncoder.encode(actionId, "UTF-8")}/decision", JSONObject().put("channel", channel).put("decision", decision)),
-        ).getJSONArray("messages")
+        ))
+    }
+
+    private fun parseMessages(o: JSONObject): List<ServerMsg> {
+        val arr: JSONArray = o.getJSONArray("messages")
         return (0 until arr.length()).map { parseServerMsg(arr.getJSONObject(it)) }
     }
 }

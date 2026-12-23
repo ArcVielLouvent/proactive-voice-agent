@@ -38,7 +38,7 @@ class CommitmentsActivity : Activity() {
     }
 
     private fun serverUrl() = store.getString("server_url", "http://10.0.2.2:8080")
-    private fun api() = ApiClient(serverUrl(), session?.userId)
+    private fun api() = ApiClient(serverUrl(), store.getString("token", ""))
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
     private fun <T> bg(work: () -> T, done: (T) -> Unit) {
@@ -73,7 +73,13 @@ class CommitmentsActivity : Activity() {
                     text = name
                     setOnClickListener {
                         store.putString("server_url", url.text.toString().trim())
-                        bg({ api().createDemoSession(id) }) { session = it; render() }
+                        store.putString("token", "")
+                        bg({
+                            val s = api().createDemoSession(id)
+                            val prefs = AgentSettings(store)
+                            ApiClient(serverUrl(), s.token).updateSettings(prefs.voiceEnabled, prefs.replyDraftingEnabled)
+                            s
+                        }) { session = it; store.putString("token", it.token); render(); refresh() }
                     }
                 })
             }
@@ -81,6 +87,12 @@ class CommitmentsActivity : Activity() {
         }
         content.addView(label(s.banner, 13f, true))
         content.addView(label("Profil: ${s.label}"))
+        content.addView(label("Notifikasi dari aplikasi yang Anda izinkan dikirim (tersamar) ke akun ini. Selama memakai akun demo, uji dengan pesan buatan."))
+        content.addView(Button(this).apply {
+            text = "Keluar dan hentikan pengiriman"
+            setOnClickListener { store.putString("token", ""); session = null; commitments = emptyList(); render() }
+        })
+        content.addView(Button(this).apply { text = "Muat ulang komitmen"; setOnClickListener { refresh() } })
         content.addView(label("Pesan masuk", 17f, true))
         for (m in s.messages) {
             content.addView(label("${m.senderName}: ${m.snippet}"))
@@ -112,7 +124,7 @@ class CommitmentsActivity : Activity() {
         }
     }
 
-    private fun refresh() = bg({ api().commitments() }) { commitments = it; render() }
+    private fun refresh(): Unit = bg({ api().commitments() }) { commitments = it; render() }
 
     private fun capture(maskedText: String, ref: String) =
         bg({ api().capture(maskedText, ref) }) { created ->

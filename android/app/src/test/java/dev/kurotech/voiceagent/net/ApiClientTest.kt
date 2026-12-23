@@ -61,34 +61,35 @@ private class MiniServer(private val respond: (method: String, path: String, hea
 class ApiClientTest {
     private lateinit var server: MiniServer
     private val seen = mutableListOf<Triple<String, String, String>>() // metode, jalur, isi
-    private var lastUser: String? = null
+    private var lastAuth: String? = null
     private var reply: Pair<Int, String> = 200 to "{}"
 
     @Before fun start() {
         server = MiniServer { method, path, headers, body ->
             seen += Triple(method, path, body)
-            lastUser = headers["x-user-id"]
+            lastAuth = headers["authorization"]
             reply
         }
     }
     @After fun stop() = server.stop()
 
-    private fun client(user: String? = "u1") = ApiClient("http://127.0.0.1:${server.port}/", user, 3000)
+    private fun client(token: String? = "tok-1") = ApiClient("http://127.0.0.1:${server.port}/", token, 3000)
 
     @Test fun demoSessionParsesMessagesWithMaskedText() {
-        reply = 200 to """{"userId":"demo-mahasiswa-1","profile":"mahasiswa","label":"Mahasiswa","banner":"DEMO: data sintetis","messages":[{"id":"m1","channel":"gmail","senderName":"Bu Rina (fiktif)","snippet":"Laporan","maskedText":"Bu Rina: Laporan [EMAIL_1]"}],"events":[]}"""
+        reply = 200 to """{"userId":"demo-mahasiswa-1","token":"tok-demo","profile":"mahasiswa","label":"Mahasiswa","banner":"DEMO: data sintetis","messages":[{"id":"m1","channel":"gmail","senderName":"Bu Rina (fiktif)","snippet":"Laporan","maskedText":"Bu Rina: Laporan [EMAIL_1]"}],"events":[]}"""
         val s = client(null).createDemoSession("mahasiswa")
         assertEquals("demo-mahasiswa-1", s.userId)
+        assertEquals("tok-demo", s.token)
         assertEquals("Bu Rina: Laporan [EMAIL_1]", s.messages[0].maskedText)
         assertEquals("POST", seen[0].first); assertEquals("/demo/session", seen[0].second)
         assertTrue(seen[0].third.contains("\"profile\":\"mahasiswa\""))
-        assertNull(lastUser)
+        assertNull(lastAuth)
     }
 
-    @Test fun captureSendsUserHeaderAndParsesCommitments() {
+    @Test fun captureSendsBearerTokenAndParsesCommitments() {
         reply = 200 to """{"created":[{"id":"c1","userId":"u1","sourceId":"s1","direction":"saya","title":"Kumpulkan laporan","status":"PROPOSED","confidence":0.9,"counterpartAlias":"Bu Rina","dueAt":"2026-12-21T09:59:00.000Z"}],"duplicates":0,"modelId":"demo-fallback","escalated":false}"""
         val r = client().capture("pesan", "ref-1")
-        assertEquals("u1", lastUser)
+        assertEquals("Bearer tok-1", lastAuth)
         assertEquals(1, r.size)
         assertEquals("Bu Rina", r[0].counterpart)
         assertEquals("PROPOSED", r[0].status)
@@ -124,6 +125,16 @@ class ApiClientTest {
             assertEquals(403, e.code)
             assertEquals("draf dan kirim balasan dimatikan pengguna", e.message)
         }
+    }
+
+    @Test fun settingsAndCommandUseTheRightRoutes() {
+        reply = 200 to "{}"
+        client().updateSettings(false, true)
+        assertEquals("PUT", seen.last().first); assertEquals("/settings", seen.last().second)
+        assertTrue(seen.last().third.contains("\"voiceEnabled\":false"))
+        reply = 200 to """{"messages":[{"type":"assistant.sentence","text":"Ada lagi?"}]}"""
+        assertEquals(ServerMsg.Sentence("Ada lagi?"), client().command("jadwal hari ini")[0])
+        assertEquals("/command", seen.last().second)
     }
 
     @Test fun unreachableServerThrows() {

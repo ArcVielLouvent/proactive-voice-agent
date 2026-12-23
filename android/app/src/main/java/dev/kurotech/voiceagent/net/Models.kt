@@ -8,7 +8,7 @@ data class Commitment(
     val counterpart: String?, val dueAt: String?, val confidence: Double,
 )
 data class DemoMessage(val id: String, val channel: String, val senderName: String, val snippet: String, val maskedText: String)
-data class DemoSession(val userId: String, val label: String, val banner: String, val messages: List<DemoMessage>)
+data class DemoSession(val userId: String, val token: String, val label: String, val banner: String, val messages: List<DemoMessage>)
 
 /** Pesan dari server (setara ServerMessage di server/src/api/messages.ts). */
 sealed class ServerMsg {
@@ -33,7 +33,7 @@ internal fun parseCommitments(a: JSONArray): List<Commitment> = (0 until a.lengt
 internal fun parseDemoSession(o: JSONObject): DemoSession {
     val arr = o.getJSONArray("messages")
     return DemoSession(
-        userId = o.getString("userId"), label = o.getString("label"), banner = o.getString("banner"),
+        userId = o.getString("userId"), token = o.getString("token"), label = o.getString("label"), banner = o.getString("banner"),
         messages = (0 until arr.length()).map {
             val m = arr.getJSONObject(it)
             DemoMessage(m.getString("id"), m.getString("channel"), m.getString("senderName"), m.getString("snippet"), m.optString("maskedText", m.getString("snippet")))

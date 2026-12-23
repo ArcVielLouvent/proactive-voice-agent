@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.ViewGroup
 import android.widget.Button
@@ -13,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
+import dev.kurotech.voiceagent.net.ApiClient
 
 /**
  * Onboarding pilihan awal dan layar Pengaturan (mode `settings`). FR-ONB-01 sampai 03:
@@ -77,6 +81,7 @@ class OnboardingActivity : Activity() {
                 for ((pkg, cb) in boxes) if (cb.isChecked) list = list.with(pkg)
                 settings.allowlist = list
                 settings.onboardingDone = true
+                syncServer()
                 // Izin hanya diminta bila relevan dengan pilihan (FR-ONB-02, FR-ONB-03)
                 if (settings.needsMicrophonePermission() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
@@ -91,6 +96,26 @@ class OnboardingActivity : Activity() {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             addView(root)
         })
+    }
+
+    /** Bila sudah masuk, saklar ikut diterapkan di server; kegagalan diberitahukan, tidak disembunyikan. */
+    private fun syncServer() {
+        val store = SharedPrefsStore(this)
+        val token = store.getString("token", "")
+        if (token.isEmpty()) return
+        val url = store.getString("server_url", "http://10.0.2.2:8080")
+        val app = applicationContext
+        val voice = settings.voiceEnabled
+        val reply = settings.replyDraftingEnabled
+        Thread {
+            try {
+                ApiClient(url, token).updateSettings(voice, reply)
+            } catch (e: Exception) {
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(app, "Pengaturan tersimpan di HP, tetapi belum sampai ke server.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private fun isInstalled(pkg: String): Boolean =
