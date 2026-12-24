@@ -6,7 +6,7 @@ Ambil satu tugas, tulis nama di kolom Pemegang, kerjakan di cabang sendiri, buka
 
 | ID | Tugas | Selesai bila | Target | Pemegang |
 |---|---|---|---|---|
-| A0 | Pasang APK debug dari artefak GitHub Actions, jalankan `docs/SPIKES.md` dan alur demo | Hasil tiap spike dan bug dicatat | 25 Des | |
+| A0 | Pasang APK dari halaman Releases, jalankan `docs/SPIKES.md` dan alur demo | Hasil tiap spike dan bug dicatat | 25 Des | |
 | A1 | Masuk dengan Google, kirim `idToken` + `serverAuthCode` ke `/auth/google`, simpan token, ulangi masuk saat 401 (FR-ONB) | `linked: true` dengan akun penguji | 27 Des | |
 | A2 | Bubble melayang + cincin kapasitas dari `/briefing` → `capacity.ring` (FR-UI-01, FR-BAL-04) | Warna berubah sesuai data, ketuk membuka sesi | 29 Des | |
 | A3 | Sesi suara: STT, TTS, sela (barge-in), frasa penutup; kirim teks ke `/command` atau `/ws` (FR-VOICE-01 s.d. 05, 07) | "Jadwal hari ini apa?" dijawab suara; menyela menghentikan suara | 31 Des | |
@@ -36,4 +36,4 @@ Ambil satu tugas, tulis nama di kolom Pemegang, kerjakan di cabang sendiri, buka
 | C6 | Surat Pernyataan Orisinalitas (cantumkan pemakaian alat AI), README kredensial demo | Ditandatangani | 4 Jan | |
 
 ## Hanya Armand
-Kredensial Google, secret API model (Groq/Gemini/OpenRouter), keputusan hosting, berkas `google-services.json` Firebase, pengumpulan.
+Kredensial Google (SHA-1 kunci APK: `09:F2:83:4C:07:D5:0F:C7:51:40:5D:FF:19:95:52:B6:7B:66:BD:E1`), secret API model (Groq/Gemini/OpenRouter) di dashboard Cloudflare, berkas `google-services.json` Firebase, pengumpulan.

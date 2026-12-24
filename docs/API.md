@@ -1,5 +1,7 @@
 # API server (untuk tim Android)
 
+Alamat: `https://proactive-voice-agent.armandalfarizy84.workers.dev` (tanpa WebSocket; `/ws` hanya di server Node lokal).
+
 Semua rute data memakai header `Authorization: Bearer <token>`. Token didapat dari `POST /demo/session` (berlaku 12 jam, data sintetis) atau `POST /auth/google` (1 jam; minta lagi bila 401). Galat: `{"error": "..."}` dengan 400, 401, 403, 404, 422, 429, 502, atau 503.
 
 | Rute | Isi permintaan | Balasan |
