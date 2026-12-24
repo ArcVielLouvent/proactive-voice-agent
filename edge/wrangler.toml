@@ -2,7 +2,22 @@ name = "proactive-voice-agent"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
+keep_vars = true
 
-# Pengingat berbasis waktu: dijalankan tiap menit
+# Database Neon lewat Hyperdrive; kata sandi disimpan di Cloudflare, bukan di repositori.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "cb84cb52a26f4ea7a4593117bbac9187"
+localConnectionString = "postgres://postgres:x@localhost:5433/vt"
+
+# Tiap 15 menit agar Neon gratis sempat tidur.
 [triggers]
-crons = ["* * * * *"]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+# Fastify menerbitkan peristiwa diagnostik saat dibuat, yang dilarang workerd di lingkup global.
+[alias]
+"node:diagnostics_channel" = "./src/dc-stub.ts"
+"diagnostics_channel" = "./src/dc-stub.ts"

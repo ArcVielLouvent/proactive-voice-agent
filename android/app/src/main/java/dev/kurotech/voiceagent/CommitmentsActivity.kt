@@ -37,7 +37,7 @@ class CommitmentsActivity : Activity() {
         render()
     }
 
-    private fun serverUrl() = store.getString("server_url", "http://10.0.2.2:8080")
+    private fun serverUrl() = store.getString("server_url", BuildConfig.SERVER_URL)
     private fun api() = ApiClient(serverUrl(), store.getString("token", ""))
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
@@ -64,7 +64,7 @@ class CommitmentsActivity : Activity() {
         content.addView(label("Buku Komitmen", 22f, true))
         val s = session
         if (s == null) {
-            content.addView(label("Alamat server (emulator: 10.0.2.2 mengarah ke komputer pengembang)"))
+            content.addView(label("Alamat server (biarkan bawaan, kecuali memakai server sendiri)"))
             val url = EditText(this).apply { setText(serverUrl()); setSingleLine() }
             content.addView(url)
             content.addView(label("Pilih profil demo (data sintetis):", 16f, true))

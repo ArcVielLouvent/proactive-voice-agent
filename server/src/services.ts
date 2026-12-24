@@ -1,4 +1,5 @@
 import pg from "pg";
+import { PgDemoCalendar, PgDemoMail } from "./db/demoStores.js";
 import { randomBytes } from "node:crypto";
 import { PgRepo, InMemoryRepo, type CommitmentRepo } from "./db/repo.js";
 import { MemoryAccountStore, MemoryActionStore, MemoryAuditStore, MemorySettingsStore, PgAccountStore, PgActionStore, PgAuditStore, PgSettingsStore, type AccountStore, type AuditStore, type SettingsStore } from "./db/stores.js";
@@ -21,8 +22,8 @@ export interface Services {
   router: ModelRouter;
   mail: MailGateway;
   calendar: CalendarGateway;
-  demoMail: FakeMailGateway;
-  demoCalendar: FakeCalendarGateway;
+  demoMail: FakeMailGateway | PgDemoMail;
+  demoCalendar: FakeCalendarGateway | PgDemoCalendar;
   actions: ActionService;
   replies: ReplyService;
   orchestrator: Orchestrator;
@@ -50,7 +51,7 @@ export function createServices(env: Env, opts: { pool?: pg.Pool; now?: () => Dat
   const authSecret = strong("JWT_SECRET") ?? randomBytes(32).toString("base64");
   const encKey = strong("TOKEN_ENC_KEY");
   // tanpa TOKEN_ENC_KEY, sandi tidak terbaca setelah restart: tolak bila data disimpan permanen untuk akun nyata
-  if (env.GOOGLE_CLIENT_ID && env.DATABASE_URL && !encKey) throw new Error("TOKEN_ENC_KEY wajib diisi bila akun Google disimpan di basis data");
+  if (env.GOOGLE_CLIENT_ID && (env.DATABASE_URL || opts.pool) && !encKey) throw new Error("TOKEN_ENC_KEY wajib diisi bila akun Google disimpan di basis data");
   const box = new SecretBox(encKey ?? randomBytes(32));
 
   const repo: CommitmentRepo = pool ? new PgRepo(pool) : new InMemoryRepo();
@@ -60,8 +61,8 @@ export function createServices(env: Env, opts: { pool?: pg.Pool; now?: () => Dat
   const demoFallback = env.DEMO_FALLBACK === "0" ? undefined : new DemoLlmClient();
   const router = opts.router ?? buildRouterFromEnv(env, fetch, undefined, demoFallback);
 
-  const demoMail = new FakeMailGateway();
-  const demoCalendar = new FakeCalendarGateway();
+  const demoMail = pool ? new PgDemoMail(pool) : new FakeMailGateway();
+  const demoCalendar = pool ? new PgDemoCalendar(pool) : new FakeCalendarGateway();
   const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
     ? new GoogleAuth({ clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }, accounts, box) : undefined;
   const mail = routed<MailGateway>(accounts, google && new GmailGateway(google), demoMail, ["getMessage", "send", "listRecent"]);

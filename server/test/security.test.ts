@@ -1,3 +1,4 @@
+import { registerWs } from "../src/api/ws.js";
 import { describe, it, expect } from "vitest";
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { buildApp } from "../src/api/app.js";
@@ -29,7 +30,7 @@ describe("token akses (NFR-SEC-02)", () => {
     await app.close();
   });
   it("WebSocket tanpa token ditutup", async () => {
-    const app = await buildApp(createServices({ JWT_SECRET: SECRET }));
+    const app = await buildApp(createServices({ JWT_SECRET: SECRET }), { websocket: registerWs });
     await app.ready();
     let code = 0;
     const ws = await app.injectWS("/ws", {}, { onInit: (s) => s.on("close", (c: number) => (code = c)) });
@@ -54,7 +55,7 @@ describe("isolasi pengguna (NFR-SEC-04)", () => {
   it("pengguna lain tidak bisa menyetujui aksi orang, lewat REST maupun WebSocket", async () => {
     const svc = createServices({ JWT_SECRET: SECRET });
     svc.demoMail.add(SRC);
-    const app = await buildApp(svc);
+    const app = await buildApp(svc, { websocket: registerWs });
     await app.ready();
     const prop = await app.inject({ method: "POST", url: "/replies/propose", headers: bearerOf("korban"), payload: { sourceMessageId: "m1", body: "Baik." } });
     const id = prop.json().actionId as string;
@@ -69,7 +70,7 @@ describe("isolasi pengguna (NFR-SEC-04)", () => {
   it("saklar pengguna dibaca server", async () => {
     const svc = createServices({ JWT_SECRET: SECRET });
     svc.demoMail.add(SRC);
-    const app = await buildApp(svc);
+    const app = await buildApp(svc, { websocket: registerWs });
     const put = await app.inject({ method: "PUT", url: "/settings", headers: bearerOf("u1"), payload: { replyDraftingEnabled: false, timezone: "Asia/Makassar" } });
     expect(put.json()).toMatchObject({ replyDraftingEnabled: false, timezone: "Asia/Makassar", voiceEnabled: true });
     const p = { sourceMessageId: "m1", body: "x" };

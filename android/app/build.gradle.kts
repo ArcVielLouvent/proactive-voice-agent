@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Alamat server bawaan; ganti saat build dengan -PserverUrl=http://10.0.2.2:8080 untuk server lokal.
+val serverUrl = (project.findProperty("serverUrl") as String?) ?: "https://proactive-voice-agent.armandalfarizy84.workers.dev"
+
 android {
     namespace = "dev.kurotech.voiceagent"
     compileSdk = 35
@@ -13,6 +16,19 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
+    }
+    buildFeatures { buildConfig = true }
+    // Kunci tanda tangan tetap (dari secret CI) agar APK bisa diperbarui dan SHA-1 untuk Google Sign-In tidak berubah.
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("DEBUG_KEYSTORE")?.takeIf { it.isNotEmpty() }?.let {
+                storeFile = file(it)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
     buildTypes {
         release { isMinifyEnabled = false }

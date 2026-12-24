@@ -1,9 +1,9 @@
 name: server
 on:
   push:
-    paths: ["server/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "edge/**", ".github/workflows/server.yml"]
   pull_request:
-    paths: ["server/**"]
+    paths: ["server/**", "edge/**"]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -33,3 +33,17 @@ jobs:
       - name: Terapkan skema ke Postgres uji
         run: PGPASSWORD=postgres psql -h localhost -U postgres -d voiceagent_test -v ON_ERROR_STOP=1 -f src/db/schema.sql
       - run: npm test
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix server
+      - name: Periksa dan bundel Worker
+        working-directory: edge
+        run: |
+          npm ci
+          npx tsc
+          npx wrangler deploy --dry-run

@@ -103,7 +103,7 @@ class OnboardingActivity : Activity() {
         val store = SharedPrefsStore(this)
         val token = store.getString("token", "")
         if (token.isEmpty()) return
-        val url = store.getString("server_url", "http://10.0.2.2:8080")
+        val url = store.getString("server_url", BuildConfig.SERVER_URL)
         val app = applicationContext
         val voice = settings.voiceEnabled
         val reply = settings.replyDraftingEnabled

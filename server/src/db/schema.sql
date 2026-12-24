@@ -313,3 +313,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS pending_actions_exec_uk ON pending_actions (us
 CREATE UNIQUE INDEX IF NOT EXISTS google_accounts_sub_uk ON google_accounts (google_sub);
 CREATE UNIQUE INDEX IF NOT EXISTS google_accounts_user_uk ON google_accounts (user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS devices_token_uk ON devices (fcm_token);
+
+-- Data sintetis akun demo (bukan data pribadi), disimpan agar tahan antar permintaan di Workers.
+CREATE TABLE IF NOT EXISTS demo_mail (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id text NOT NULL,
+  payload jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, id)
+);
+CREATE TABLE IF NOT EXISTS demo_events (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id text NOT NULL,
+  payload jsonb NOT NULL,
+  PRIMARY KEY (user_id, id)
+);

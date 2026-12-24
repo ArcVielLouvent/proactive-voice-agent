@@ -1,3 +1,4 @@
+import { registerWs } from "../src/api/ws.js";
 import { describe, it, expect } from "vitest";
 import { buildApp } from "../src/api/app.js";
 import { ReplyService } from "../src/core/reply.js";
@@ -14,7 +15,7 @@ async function setup(settings = DEFAULT_SETTINGS) {
   const svc = createServices({ JWT_SECRET: SECRET });
   await svc.settings.update("u1", settings);
   svc.demoMail.add(SRC);
-  const app = await buildApp(svc);
+  const app = await buildApp(svc, { websocket: registerWs });
   await app.ready();
   const audit = { verify: () => svc.audit.verify("u1") };
   return { app, mail: svc.demoMail, audit, svc };

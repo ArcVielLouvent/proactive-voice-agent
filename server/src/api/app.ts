@@ -1,8 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
-import websocket from "@fastify/websocket";
 import { z } from "zod";
-import { ClientMessage } from "./messages.js";
-import { Session } from "./session.js";
 import { ringStatus } from "../core/capacity.js";
 import { captureFromMaskedText } from "../core/capture.js";
 import { RecipientBlockedError } from "../core/reply.js";
@@ -15,7 +12,14 @@ import { adviseRequest, planDay } from "../core/planner.js";
 import { TZ_OFFSET, addDays, atLocal, isTimeZone, localDate, type TimeZone } from "../core/time.js";
 import type { Services } from "../services.js";
 
-export interface AppOptions { now?: () => Date; trustProxy?: boolean }
+export interface AppOptions {
+  now?: () => Date;
+  trustProxy?: boolean;
+  /** alamat klien di belakang proxy tertentu (Workers: cf-connecting-ip) */
+  clientIp?: (req: FastifyRequest) => string;
+  websocket?: (app: FastifyInstance, ctx: WsContext) => Promise<void>;
+}
+export interface WsContext { svc: Services; now: () => Date; limiter: RateLimiter; claimsOf: (req: FastifyRequest) => Claims | null }
 
 const CaptureBody = z.object({
   maskedText: z.string().min(1).max(8000),
@@ -52,13 +56,13 @@ const DateQuery = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optio
 
 /** Semua rute data memerlukan token; identitas tidak pernah diambil dari isi permintaan (NFR-SEC-02, 04). */
 export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
-  await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+  const app = Fastify({ logger: false, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false, pluginTimeout: 0 });
+  const ipOf = opts.clientIp ?? ((req: FastifyRequest) => req.ip);
   const now = opts.now ?? (() => new Date());
   const limiter = new RateLimiter(() => now().getTime());
 
   app.addHook("onRequest", async (req, reply) => {
-    if (req.url !== "/health" && !limiter.allow(`ip:${req.ip}`, PARAMS.rateLimitPerMin.api * 2)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
+    if (req.url !== "/health" && !limiter.allow(`ip:${ipOf(req)}`, PARAMS.rateLimitPerMin.api * 2)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
   });
 
   const claimsOf = (req: FastifyRequest): Claims | null => {
@@ -79,7 +83,7 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
   // ---------------------------------------------------------- masuk
   app.get("/demo/profiles", async () => ({ profiles: listProfiles() }));
   app.post("/demo/session", async (req, reply) => {
-    if (!limiter.allow(`demo:${req.ip}`, PARAMS.rateLimitPerMin.demoSession)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
+    if (!limiter.allow(`demo:${ipOf(req)}`, PARAMS.rateLimitPerMin.demoSession)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
     const prof = (req.body as { profile?: unknown } | null)?.profile;
     if (typeof prof !== "string" || !isDemoProfile(prof)) return reply.code(400).send({ error: "profil demo tidak dikenal" });
     const seeded = await seedDemo(prof, { repo: svc.repo, mail: svc.demoMail, calendar: svc.demoCalendar, now: now() });
@@ -87,7 +91,7 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
   });
   app.post("/auth/google", async (req, reply) => {
     if (!svc.google) return reply.code(503).send({ error: "masuk dengan Google belum dikonfigurasi" });
-    if (!limiter.allow(`auth:${req.ip}`, PARAMS.rateLimitPerMin.demoSession)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
+    if (!limiter.allow(`auth:${ipOf(req)}`, PARAMS.rateLimitPerMin.demoSession)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
     const b = AuthBody.safeParse(req.body);
     if (!b.success) return invalid(reply);
     try {
@@ -223,37 +227,8 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
     return { ring: ringStatus(load, capacity) };
   });
 
-  // ---------------------------------------------------------- WebSocket (header Authorization saat tersambung)
-  app.get("/ws", { websocket: true }, (socket, req) => {
-    const claims = claimsOf(req);
-    if (!claims) {
-      socket.send(JSON.stringify({ type: "error", code: "UNAUTHORIZED", message: "Token tidak ada atau kedaluwarsa." }));
-      socket.close(1008);
-      return;
-    }
-    const userId = claims.sub;
-    const session = new Session(() => now().getTime());
-    const send = (m: unknown) => socket.send(JSON.stringify(m));
-    socket.on("message", async (raw: Buffer) => {
-      try {
-        if (claims.exp * 1000 <= now().getTime()) return socket.close(1008);
-        const parsed = ClientMessage.safeParse(JSON.parse(raw.toString()));
-        if (!parsed.success) return send({ type: "error", code: "BAD_MESSAGE", message: "Pesan tidak valid." });
-        const m = parsed.data;
-        if (m.type === "approval.voice" || m.type === "approval.popup") {
-          for (const o of await svc.actions.decide(userId, m.actionId, m.type === "approval.voice" ? "voice" : "popup", m.decision)) send(o);
-          return;
-        }
-        for (const out of session.handle(m)) send(out);
-        if (m.type === "transcript.final") {
-          if (!limiter.allow(`model:${userId}`, PARAMS.rateLimitPerMin.model)) return send({ type: "error", code: "RATE_LIMITED", message: "Terlalu banyak permintaan." });
-          for (const out of await svc.orchestrator.handle(userId, m.text)) send(out);
-        }
-      } catch (e) {
-        send({ type: "error", code: e instanceof SyntaxError ? "BAD_JSON" : "INTERNAL", message: e instanceof SyntaxError ? "Pesan bukan JSON." : "Terjadi kesalahan." });
-      }
-    });
-  });
+  // WebSocket dipasang terpisah: tidak tersedia di Cloudflare Workers, Android memakai HTTP
+  if (opts.websocket) await opts.websocket(app, { svc, now, limiter, claimsOf });
 
   return app;
 }

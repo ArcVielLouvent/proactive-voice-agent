@@ -29,7 +29,7 @@ class AgentNotificationListener : NotificationListenerService() {
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val item = NotificationCapture.prepare(sbn.packageName, title, text, sbn.postTime) ?: return
         if (!recent.firstTime(item.externalRef)) return
-        val url = store.getString("server_url", "http://10.0.2.2:8080")
+        val url = store.getString("server_url", BuildConfig.SERVER_URL)
         sender.execute {
             try {
                 ApiClient(url, token).capture(item.maskedText, item.externalRef)

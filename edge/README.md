@@ -1,13 +1,21 @@
-# edge: uji kelayakan Cloudflare Workers
+# edge: server di Cloudflare Workers
 
-Status: SPIKE, bukan pengganti `server/`. Tujuan: membuktikan bahwa logika inti `server/src/core` dapat berjalan di runtime Workers tanpa server selalu-hidup berbayar.
+Aplikasi yang sama dengan `server/` (rute dan logika tidak disalin), dijalankan di Workers. Alamat: https://proactive-voice-agent.armandalfarizy84.workers.dev
 
-Terbukti (dijalankan lokal dengan `wrangler dev --local`, runtime workerd): endpoint demo, tangkap komitmen (model cadangan demo), keputusan komitmen, usul balasan dengan verifikasi penerima, dua konfirmasi (ucapan ditolak di tahap akhir), kirim sekali, audit berantai hash valid. Respons /health sekitar 6 ms.
+| Bagian | Di Workers |
+|---|---|
+| HTTP | Fastify lewat `node:http` bawaan Workers, disusun saat startup |
+| Database | Neon (Singapura) lewat Hyperdrive, cache kueri dimatikan |
+| Pekerjaan latar | Cron tiap 15 menit; pengingat dikirim paling cepat 15 menit lebih awal |
+| Rahasia | `JWT_SECRET`, `TOKEN_ENC_KEY` (sudah diisi); kunci model dan Google diisi di dashboard |
 
-Terbukti juga (22 Des): Worker tersambung ke Postgres 16 sungguhan lewat TCP (`pg`, pool baru per permintaan) dan menjalankan tangkap, setujui, dan daftar dari database (GET /commitments sekitar 11 ms lokal). Set `DATABASE_URL` pada `.dev.vars`.
+Tidak tersedia di Workers: WebSocket `/ws`. Pembatas laju dan anggaran interupsi dihitung per isolate, jadi hanya perkiraan.
 
-Belum terbukti: batas 10 ms CPU per permintaan di paket gratis Cloudflare (runtime lokal tidak menegakkannya), koneksi ke Neon (TLS) dari Workers, penyimpanan pengingat Postgres di `scheduled`, Cron Trigger (dikonfigurasi, belum diuji), dan deploy ke Cloudflare.
+```bash
+npm ci --prefix ../server && npm ci
+# .dev.vars berisi JWT_SECRET dan TOKEN_ENC_KEY (minimal 32 karakter)
+npm run dev     # butuh Postgres lokal, lihat localConnectionString di wrangler.toml
+npm run deploy
+```
 
-23 Des: rute data kini memakai token `Authorization: Bearer` (diperoleh dari `/demo/session`); `JWT_SECRET` minimal 32 karakter wajib (lokal: `.dev.vars`, produksi: `wrangler secret put JWT_SECRET`). Diuji ulang di workerd lokal: sesi demo, usul balasan, dan penolakan header lama.
-
-Langkah bila dilanjutkan: ganti `InMemoryRepo` dan `InMemoryReminderStore` dengan versi Postgres (koneksi baru per permintaan; Neon tier gratis), isi secret API model, lalu `wrangler deploy`.
+Perubahan skema: jalankan `server/src/db/schema.sql` pada database Neon (aman diulang). Peran Worker (`app_worker`) hanya bisa baca tulis data, tidak mengubah struktur.

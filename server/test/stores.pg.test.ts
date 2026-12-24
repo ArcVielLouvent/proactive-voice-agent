@@ -20,7 +20,7 @@ describe.skipIf(!url)("Postgres: aksi, audit, saklar, dan tugas bertahan setelah
 
   it("persetujuan yang menunggu dilanjutkan proses baru, isi terenkripsi, dan hanya sekali", async () => {
     const a = createServices(env, { pool });
-    a.demoMail.add({ id: "m1", channel: "gmail", senderName: "Bu Rina", senderAddress: "rina@a.example", snippet: "halo" }, userId);
+    await a.demoMail.add({ id: "m1", channel: "gmail", senderName: "Bu Rina", senderAddress: "rina@a.example", snippet: "halo" }, userId);
     const req = (await a.replies.propose({ userId, sourceMessageId: "m1", body: "Rahasia sekali" })) as { actionId: string };
     await a.actions.decide(userId, req.actionId, "voice", "approve");
     const raw = (await pool.query("SELECT payload::text AS p FROM pending_actions WHERE id=$1", [req.actionId])).rows[0].p as string;
@@ -35,7 +35,7 @@ describe.skipIf(!url)("Postgres: aksi, audit, saklar, dan tugas bertahan setelah
     expect(b.demoMail.sent).toHaveLength(1);
 
     // isi yang sama diusulkan lagi: tidak dikirim dua kali
-    b.demoMail.add({ id: "m1", channel: "gmail", senderName: "Bu Rina", senderAddress: "rina@a.example", snippet: "halo" }, userId);
+    await b.demoMail.add({ id: "m1", channel: "gmail", senderName: "Bu Rina", senderAddress: "rina@a.example", snippet: "halo" }, userId);
     const again = (await b.replies.propose({ userId, sourceMessageId: "m1", body: "Rahasia sekali" })) as { actionId: string };
     await b.actions.decide(userId, again.actionId, "voice", "approve");
     const dup = await b.actions.decide(userId, again.actionId, "popup", "approve");

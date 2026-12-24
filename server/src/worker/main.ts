@@ -3,7 +3,7 @@ import { InMemoryReminderStore, PgReminderStore } from "./reminderStore.js";
 import type { NotificationSink } from "./reminderService.js";
 import { createServices } from "../services.js";
 import { CalendarSync } from "./calendarSync.js";
-import { scanMail } from "./mailScan.js";
+import { runTick } from "./tick.js";
 import { FcmSink, type ServiceAccount } from "../google/fcm.js";
 import { PARAMS } from "../core/params.js";
 
@@ -30,16 +30,9 @@ export function startWorker(): void {
     running = true;
     try {
       const now = new Date();
-      if (+now - lastScan >= PARAMS.scanIntervalMinutes * 60_000) {
-        lastScan = +now;
-        for (const u of await svc.accounts.listLinked()) {
-          await sync.syncUser(u, now).catch((e) => console.error("sinkron kalender gagal", u, e.message));
-          await scanMail(u, now, { mail: svc.mail, router: svc.router, repo: svc.repo, sink, settings: (x) => svc.settings.get(x) })
-            .catch((e) => console.error("pindai email gagal", u, e.message));
-        }
-      }
-      const r = await sync.service.tick(now);
-      if (r.delivered + r.held + r.expired > 0) console.log("tick", r);
+      const scan = +now - lastScan >= PARAMS.scanIntervalMinutes * 60_000;
+      if (scan) lastScan = +now;
+      await runTick({ svc, sync, sink }, now, { scan });
     } catch (e) {
       console.error("tick gagal", e);
     } finally {
