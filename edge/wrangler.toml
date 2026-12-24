@@ -22,3 +22,7 @@ enabled = true
 [alias]
 "node:diagnostics_channel" = "./src/dc-stub.ts"
 "diagnostics_channel" = "./src/dc-stub.ts"
+
+# Jalankan Worker dekat database (Singapura) karena tiap permintaan melakukan beberapa kueri.
+[placement]
+mode = "smart"
