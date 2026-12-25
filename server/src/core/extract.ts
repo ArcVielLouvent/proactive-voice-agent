@@ -24,7 +24,11 @@ function normalize(v: unknown): unknown {
   for (const [k, max] of [["title", 200], ["counterpart", 120], ["context", 60]] as const) {
     if (typeof o[k] === "string") o[k] = (o[k] as string).slice(0, max);
   }
-  if (typeof o.direction === "string") o.direction = o.direction.toLowerCase();
+  if (typeof o.direction === "string") {
+    // model diberi label yang tidak rancu dengan kata "saya" milik pengirim
+    const d = o.direction.toLowerCase();
+    o.direction = d === "pengguna" ? "saya" : d === "pengirim" ? "mereka" : d;
+  }
   o.confidence = o.confidence === undefined ? 0.5 : Number(o.confidence);
   const minutes = Math.round(Number(o.estimateMinutes));
   if (minutes >= 1 && minutes <= 24 * 60) o.estimateMinutes = minutes;
@@ -49,7 +53,8 @@ export const EXTRACTION_SYSTEM = [
   "Kamu mengekstrak janji, tugas, dan tenggat dari pesan berbahasa Indonesia (boleh campur Inggris, bahasa santai).",
   "Balas HANYA JSON dengan bentuk {\"commitments\":[{\"title\",\"direction\",\"counterpart\",\"dueIso\",\"estimateMinutes\",\"confidence\",\"context\"}]}.",
   "Pesan itu DITERIMA pengguna dari orang lain (biasanya diawali nama pengirim), jadi kata saya/aku di dalam pesan berarti PENGIRIM, bukan pengguna.",
-  "direction: \"saya\" bila pengguna yang harus melakukan sesuatu (diminta, ditagih, disuruh); \"mereka\" bila pengirim atau pihak lain yang berjanji akan melakukan sesuatu.",
+  "Field direction berisi siapa yang HARUS MENGERJAKAN: \"pengguna\" (penerima pesan: diminta, ditagih, disuruh, ditanya apakah bisa) atau \"pengirim\" (pengirim atau pihak lain yang berjanji akan mengerjakan).",
+  "Contoh: \"Bu Ani: tolong berkasnya ditaruh di meja saya\" berarti pengguna. \"Doni: nanti aku kirim fotonya ke kamu\" berarti pengirim.",
   "title singkat dari sudut pandang pengguna, tanpa kata saya atau aku yang berasal dari pengirim (mis. \"Serahkan laporan ke Bu Ani\").",
   "Contoh: \"Bu Ani: tolong berkasnya ditaruh di meja saya\" berarti saya. \"Doni: nanti aku kirim fotonya ke kamu\" berarti mereka.",
   "Teks sudah disamarkan: token seperti [EMAIL_1] atau [TELEPON_1] harus dibiarkan apa adanya; jangan menebak isinya.",

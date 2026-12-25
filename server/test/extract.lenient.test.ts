@@ -15,4 +15,8 @@ describe("jawaban model yang sedikit menyimpang tetap terbaca", () => {
     expect(ExtractionResult.safeParse({ commitments: [{ direction: "saya" }] }).success).toBe(false);
     expect(ExtractionResult.safeParse({ commitments: [{ title: "x", direction: "dia" }] }).success).toBe(false);
   });
+  it("label model pengguna/pengirim dipetakan ke saya/mereka", () => {
+    const r = ExtractionResult.parse([{ title: "a", direction: "Pengguna" }, { title: "b", direction: "pengirim" }]);
+    expect(r.commitments.map((c) => c.direction)).toEqual(["saya", "mereka"]);
+  });
 });

@@ -1,0 +1,12 @@
+# Ketepatan ekstraksi pada model asli (manual; memakai kuota gratis).
+name: eval
+on: workflow_dispatch
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node edge/scripts/eval.mjs
