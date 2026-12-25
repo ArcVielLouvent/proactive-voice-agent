@@ -29,7 +29,8 @@ const msg = r.json.messages?.[0] ?? {};
 
 r = await call("POST", "/capture", { maskedText: msg.maskedText, kind: "notification", externalRef: msg.id });
 const c = r.json.created?.[0];
-check("tangkap komitmen", r, !!c, `model=${r.json.modelId}`);
+check("tangkap komitmen", r, !!c, `model=${r.json.modelId} arah=${c?.direction}`);
+check("permintaan atasan = tugas saya", r, c?.direction === "saya");
 r = await call("POST", `/commitments/${c?.id}/decision`, { decision: "approve" });
 check("setujui komitmen", r, !!r.json.task);
 r = await call("GET", "/briefing");
@@ -50,6 +51,8 @@ r = await call("POST", "/command", { text: "besok aku ada jadwal apa aja?" });
 out.push(`INFO perintah bebas: HTTP ${r.status} ${r.ms} ms ${JSON.stringify(r.json.messages?.[0]?.text ?? r.json.messages?.[0]?.message ?? r.json).slice(0, 160)}`);
 r = await call("POST", "/capture", { maskedText: "Bu Sari: tolong kirim notulen rapat hari Senin jam 9 ya", kind: "notification", externalRef: `smoke-${Date.now()}` });
 out.push(`INFO ekstraksi pesan baru: HTTP ${r.status} ${r.ms} ms model=${r.json.modelId ?? "-"} usulan=${r.json.created?.length ?? 0} ${r.json.created?.[0]?.title ?? r.json.detail ?? ""}`);
+r = await call("POST", "/capture", { maskedText: "Budi: desainnya besok sore aku kirim ke kamu ya", kind: "notification", externalRef: `smoke2-${Date.now()}` });
+out.push(`INFO janji orang lain: model=${r.json.modelId ?? "-"} arah=${r.json.created?.[0]?.direction ?? "-"} ${r.json.created?.[0]?.title ?? r.json.detail ?? ""}`);
 r = await call("GET", "/audit/verify");
 check("audit sah", r, r.json.ok === true, `entri=${r.json.entries}`);
 for (let i = 0; i < 3; i++) {

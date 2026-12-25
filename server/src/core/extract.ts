@@ -48,7 +48,9 @@ export type ExtractionResult = { commitments: ExtractedCommitment[] };
 export const EXTRACTION_SYSTEM = [
   "Kamu mengekstrak janji, tugas, dan tenggat dari pesan berbahasa Indonesia (boleh campur Inggris, bahasa santai).",
   "Balas HANYA JSON dengan bentuk {\"commitments\":[{\"title\",\"direction\",\"counterpart\",\"dueIso\",\"estimateMinutes\",\"confidence\",\"context\"}]}.",
-  "direction: \"saya\" bila pengguna yang harus melakukan sesuatu; \"mereka\" bila pihak lain yang berjanji kepada pengguna.",
+  "Pesan itu DITERIMA pengguna dari orang lain (biasanya diawali nama pengirim), jadi kata saya/aku di dalam pesan berarti PENGIRIM, bukan pengguna.",
+  "direction: \"saya\" bila pengguna yang harus melakukan sesuatu (diminta, ditagih, disuruh); \"mereka\" bila pengirim atau pihak lain yang berjanji akan melakukan sesuatu.",
+  "Contoh: \"Bu Ani: tolong berkasnya ditaruh di meja saya\" berarti saya. \"Doni: nanti aku kirim fotonya ke kamu\" berarti mereka.",
   "Teks sudah disamarkan: token seperti [EMAIL_1] atau [TELEPON_1] harus dibiarkan apa adanya; jangan menebak isinya.",
   "dueIso hanya bila tanggal dan jam dapat diturunkan dari pesan dan tanggal sekarang; jika tidak jelas, hilangkan field itu.",
   "Nama field persis seperti itu. Field yang tidak diketahui dihilangkan, jangan diisi null. dueIso berbentuk 2026-01-31T17:00:00+07:00.",
