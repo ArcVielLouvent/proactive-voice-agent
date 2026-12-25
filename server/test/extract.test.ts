@@ -39,7 +39,7 @@ describe("ekstraksi komitmen", () => {
   });
   it("prompt memuat tanggal sekarang dan teks tersamar", () => {
     const p = buildExtractionPrompt("halo [TELEPON_1]", NOW);
-    expect(p).toContain("2026-12-19T03:00:00.000Z");
+    expect(p).toContain("Sabtu 2026-12-19T10:00:00+07:00");
     expect(p).toContain("[TELEPON_1]");
   });
 });

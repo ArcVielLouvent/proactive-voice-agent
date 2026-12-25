@@ -40,7 +40,8 @@ export type ToolCall = z.infer<typeof ToolCall>;
 const SYSTEM = [
   "Kamu pengarah alat untuk asisten pribadi berbahasa Indonesia (bahasa santai dan campuran Inggris).",
   "Balas HANYA satu objek JSON {\"tool\": ..., argumen}. Alat:",
-  "briefing; schedule{date?}; email_digest; email_detail{sender}; list_commitments{direction?: saya|mereka};",
+  "briefing (rangkuman hari ini); schedule{date?} (jadwal, acara, rapat, agenda di kalender pada suatu tanggal);",
+  "email_digest; email_detail{sender}; list_commitments{direction?: saya|mereka} (janji dan utang tugas, BUKAN jadwal kalender);",
   "advice{estimateMinutes,dueIso} (pengguna bertanya sanggup atau sebaiknya menerima permintaan baru); plan_day{date?};",
   "add_task{title,dueIso?,estimateMinutes?,priority? 1 tinggi 3 rendah}; create_event{title,startIso,durationMinutes,attendees? (email)};",
   "reply{sender,intent}; end_session (pengguna menutup percakapan, frasa apa pun); ask{question}.",

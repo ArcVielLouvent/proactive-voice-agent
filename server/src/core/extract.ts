@@ -17,10 +17,33 @@ export const ExtractedCommitment = z.object({
 });
 export type ExtractedCommitment = z.infer<typeof ExtractedCommitment>;
 
-export const ExtractionResult = z.object({
-  commitments: z.array(ExtractedCommitment).max(10),
-});
-export type ExtractionResult = z.infer<typeof ExtractionResult>;
+/** Model gratis sering menyimpang kecil dari bentuk yang diminta; rapikan tanpa menambah isi. */
+function normalize(v: unknown): unknown {
+  if (!v || typeof v !== "object") return v;
+  const o = { ...(v as Record<string, unknown>) };
+  for (const [k, max] of [["title", 200], ["counterpart", 120], ["context", 60]] as const) {
+    if (typeof o[k] === "string") o[k] = (o[k] as string).slice(0, max);
+  }
+  if (typeof o.direction === "string") o.direction = o.direction.toLowerCase();
+  o.confidence = o.confidence === undefined ? 0.5 : Number(o.confidence);
+  const minutes = Math.round(Number(o.estimateMinutes));
+  if (minutes >= 1 && minutes <= 24 * 60) o.estimateMinutes = minutes;
+  else delete o.estimateMinutes;
+  if (o.dueIso !== undefined) {
+    // tanpa zona dianggap WIB; tenggat yang tidak terbaca dibuang, usulan tetap ditinjau pengguna
+    const raw = String(o.dueIso);
+    const due = new Date(/T[\d:.]+$/.test(raw) ? `${raw}+07:00` : raw);
+    if (raw.includes("T") && !Number.isNaN(+due)) o.dueIso = due.toISOString();
+    else delete o.dueIso;
+  }
+  return o;
+}
+
+export const ExtractionResult = z.preprocess(
+  (v) => (Array.isArray(v) ? { commitments: v } : v),
+  z.object({ commitments: z.array(z.preprocess(normalize, ExtractedCommitment)).max(10) }),
+);
+export type ExtractionResult = { commitments: ExtractedCommitment[] };
 
 export const EXTRACTION_SYSTEM = [
   "Kamu mengekstrak janji, tugas, dan tenggat dari pesan berbahasa Indonesia (boleh campur Inggris, bahasa santai).",
@@ -28,17 +51,21 @@ export const EXTRACTION_SYSTEM = [
   "direction: \"saya\" bila pengguna yang harus melakukan sesuatu; \"mereka\" bila pihak lain yang berjanji kepada pengguna.",
   "Teks sudah disamarkan: token seperti [EMAIL_1] atau [TELEPON_1] harus dibiarkan apa adanya; jangan menebak isinya.",
   "dueIso hanya bila tanggal dan jam dapat diturunkan dari pesan dan tanggal sekarang; jika tidak jelas, hilangkan field itu.",
+  "Nama field persis seperti itu. Field yang tidak diketahui dihilangkan, jangan diisi null. dueIso berbentuk 2026-01-31T17:00:00+07:00.",
   "Jangan mengarang. Jika pesan bukan komitmen, kembalikan {\"commitments\":[]}. confidence 0 sampai 1.",
 ].join(" ");
 
 export function buildExtractionPrompt(maskedText: string, now: Date, tzLabel = "WIB (UTC+7)"): string {
-  return `Sekarang: ${now.toISOString()} (zona waktu pengguna ${tzLabel}).\nPesan (tersamar):\n"""\n${maskedText}\n"""`;
+  const local = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 19);
+  const day = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][new Date(`${local}Z`).getUTCDay()];
+  return `Sekarang: ${day} ${local}+07:00 (zona waktu pengguna ${tzLabel}).\nPesan (tersamar):\n"""\n${maskedText}\n"""`;
 }
 
 /** Model kadang membungkus JSON dengan pagar kode; kupas sebelum memvalidasi. */
 export function parseModelJson(text: string): unknown {
   const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  return JSON.parse(t);
+  // null atau string kosong dari model sama artinya dengan field tidak ada
+  return JSON.parse(t, (_k, v: unknown) => (v === null || v === "" ? undefined : v));
 }
 
 export interface ExtractionOutcome {
@@ -55,7 +82,11 @@ export async function extractCommitments(router: ModelRouter, maskedText: string
     // keluaran tidak sesuai skema: ulangi sekali dengan model yang lebih kuat (FR: eskalasi mandiri)
     const second = await router.route("P", req);
     parsed = ExtractionResult.safeParse(parseModelJson(second.text));
-    if (!parsed.success) throw new Error("Ekstraksi gagal: keluaran model tidak sesuai skema");
+    if (!parsed.success) {
+      // hanya nama field yang dicatat, bukan isinya
+      console.warn(`skema ekstraksi ditolak (${second.modelId}): ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}:${i.code}`).join(", ")}`);
+      throw new Error("Ekstraksi gagal: keluaran model tidak sesuai skema");
+    }
     return { result: parsed.data, modelId: second.modelId, escalated: true };
   }
   const minConf = Math.min(1, ...parsed.data.commitments.map((c) => c.confidence));

@@ -1,0 +1,18 @@
+import { describe, it, expect } from "vitest";
+import { ExtractionResult, parseModelJson } from "../src/core/extract.js";
+
+describe("jawaban model yang sedikit menyimpang tetap terbaca", () => {
+  it("null dibuang, waktu tanpa zona dianggap WIB, angka berbentuk teks diterima", () => {
+    const raw = '```json\n{"commitments":[{"title":"Kirim notulen","direction":"Saya","counterpart":null,"dueIso":"2026-12-28T09:00:00","estimateMinutes":0,"confidence":"0.9","context":""}]}\n```';
+    const r = ExtractionResult.parse(parseModelJson(raw));
+    expect(r.commitments[0]).toEqual({ title: "Kirim notulen", direction: "saya", dueIso: "2026-12-28T02:00:00.000Z", confidence: 0.9 });
+  });
+  it("tenggat yang tidak terbaca dibuang, bukan menggagalkan seluruh usulan", () => {
+    const r = ExtractionResult.parse([{ title: "x", direction: "mereka", dueIso: "Senin depan" }]);
+    expect(r.commitments[0]).toEqual({ title: "x", direction: "mereka", confidence: 0.5 });
+  });
+  it("yang benar-benar salah tetap ditolak", () => {
+    expect(ExtractionResult.safeParse({ commitments: [{ direction: "saya" }] }).success).toBe(false);
+    expect(ExtractionResult.safeParse({ commitments: [{ title: "x", direction: "dia" }] }).success).toBe(false);
+  });
+});
