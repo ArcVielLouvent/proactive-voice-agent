@@ -11,6 +11,7 @@ import { buildBriefing } from "../core/briefing.js";
 import { adviseRequest, planDay } from "../core/planner.js";
 import { TZ_OFFSET, addDays, atLocal, isTimeZone, localDate, type TimeZone } from "../core/time.js";
 import type { Services } from "../services.js";
+import { scanMail } from "../worker/mailScan.js";
 
 export interface AppOptions {
   now?: () => Date;
@@ -51,7 +52,8 @@ const TaskBody = z.object({
 });
 const AdviceBody = z.object({ estimateMinutes: z.number().int().min(1).max(10_000), dueIso: z.string().datetime({ offset: true }) });
 const CommandBody = z.object({ text: z.string().min(1).max(2000) });
-const AuthBody = z.object({ idToken: z.string().min(20).max(4000), serverAuthCode: z.string().max(2000).optional() });
+const AuthBody = z.object({ idToken: z.string().min(20).max(4000).optional(), serverAuthCode: z.string().min(1).max(2000).optional() })
+  .refine((b) => b.idToken || b.serverAuthCode);
 const DateQuery = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
 
 /** Semua rute data memerlukan token; identitas tidak pernah diambil dari isi permintaan (NFR-SEC-02, 04). */
@@ -89,19 +91,34 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
     const seeded = await seedDemo(prof, { repo: svc.repo, mail: svc.demoMail, calendar: svc.demoCalendar, now: now() });
     return { ...seeded, ...issueToken(svc.authSecret, seeded.userId, "demo", now().getTime()) };
   });
+  // client ID bukan rahasia; aplikasi memakainya untuk menampilkan tombol login
+  app.get("/auth/config", async () => ({ googleClientId: svc.google?.clientId ?? null }));
   app.post("/auth/google", async (req, reply) => {
     if (!svc.google) return reply.code(503).send({ error: "masuk dengan Google belum dikonfigurasi" });
     if (!limiter.allow(`auth:${ipOf(req)}`, PARAMS.rateLimitPerMin.demoSession)) return reply.code(429).send({ error: "terlalu banyak permintaan" });
     const b = AuthBody.safeParse(req.body);
     if (!b.success) return invalid(reply);
     try {
-      const out = await svc.google.signIn(b.data.idToken, b.data.serverAuthCode);
-      if (!out) return reply.code(401).send({ error: "ID token Google tidak sah" });
+      const { idToken, serverAuthCode } = b.data;
+      const out = await svc.google.signIn({ ...(idToken ? { idToken } : {}), ...(serverAuthCode ? { serverAuthCode } : {}) });
+      if (!out) return reply.code(401).send({ error: "identitas Google tidak sah" });
       return { ...out, ...issueToken(svc.authSecret, out.userId, "google", now().getTime()) };
     } catch {
       return reply.code(502).send({ error: "Google tidak dapat dihubungi atau menolak kode" });
     }
   });
+
+  app.delete("/auth/google", authed(async (userId, _req, reply) => {
+    if (!svc.google) return reply.code(503).send({ error: "masuk dengan Google belum dikonfigurasi" });
+    return svc.google.disconnect(userId);
+  }));
+  app.post("/mail/scan", authed(async (userId, _req, reply) => {
+    if (!(await svc.accounts.get(userId))) return reply.code(409).send({ error: "sambungkan akun Google dulu" });
+    try {
+      // dibatasi agar tidak melewati jatah subrequest per permintaan di Workers
+      return await scanMail(userId, now(), { mail: svc.mail, router: svc.router, repo: svc.repo, sink: { send: async () => {} }, settings: (u) => svc.settings.get(u) }, 5);
+    } catch { return reply.code(502).send({ error: "Gmail tidak dapat dibaca; coba masuk ulang" }); }
+  }, "model"));
 
   // ---------------------------------------------------------- tangkap dan Buku Komitmen
   app.post("/capture", authed(async (userId, req, reply) => {

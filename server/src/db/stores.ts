@@ -173,6 +173,9 @@ export interface AccountStore {
   upsertUser(identity: { sub: string; email?: string; name?: string }): Promise<string>;
   saveTokens(a: GoogleAccount): Promise<void>;
   get(userId: string): Promise<GoogleAccount | null>;
+  /** pengguna nyata (pernah masuk dengan Google), tersambung atau tidak */
+  isGoogleUser(userId: string): Promise<boolean>;
+  unlink(userId: string): Promise<void>;
   listLinked(): Promise<string[]>;
   addDevice(userId: string, fcmToken: string): Promise<void>;
   devices(userId: string): Promise<string[]>;
@@ -188,6 +191,8 @@ export class MemoryAccountStore implements AccountStore {
   }
   async saveTokens(a: GoogleAccount) { this.accounts.set(a.userId, a); }
   async get(userId: string) { return this.accounts.get(userId) ?? null; }
+  async isGoogleUser(userId: string) { return [...this.users.values()].includes(userId); }
+  async unlink(userId: string) { this.accounts.delete(userId); }
   async listLinked() { return [...this.accounts.keys()]; }
   async addDevice(userId: string, t: string) { this.tokens.set(t, userId); }
   async devices(userId: string) { return [...this.tokens].filter(([, u]) => u === userId).map(([t]) => t); }
@@ -221,6 +226,12 @@ export class PgAccountStore implements AccountStore {
   async get(userId: string) {
     const r = (await this.pool.query(`SELECT * FROM google_accounts WHERE user_id::text=$1 AND status='LINKED'`, [userId])).rows[0];
     return r ? { userId, googleSub: String(r.google_sub), refreshTokenEnc: (r.refresh_token_enc as Buffer).toString("base64"), scopes: String(r.scopes ?? "") } : null;
+  }
+  async isGoogleUser(userId: string) {
+    return (await this.pool.query(`SELECT 1 FROM google_accounts WHERE user_id::text=$1`, [userId])).rows.length > 0;
+  }
+  async unlink(userId: string) {
+    await this.pool.query(`UPDATE google_accounts SET status='UNLINKED', refresh_token_enc=NULL, scopes=NULL WHERE user_id::text=$1`, [userId]);
   }
   async listLinked() {
     return (await this.pool.query(`SELECT user_id FROM google_accounts WHERE status='LINKED'`)).rows.map((r) => String(r.user_id));

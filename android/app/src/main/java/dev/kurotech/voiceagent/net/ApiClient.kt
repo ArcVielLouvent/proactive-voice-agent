@@ -42,6 +42,26 @@ class ApiClient(baseUrl: String, private val token: String? = null, private val 
     fun createDemoSession(profile: String): DemoSession =
         parseDemoSession(JSONObject(request("POST", "/demo/session", JSONObject().put("profile", profile))))
 
+    /** null bila server belum diberi kredensial Google. */
+    fun googleClientId(): String? {
+        val o = JSONObject(request("GET", "/auth/config"))
+        return if (o.isNull("googleClientId")) null else o.getString("googleClientId")
+    }
+
+    fun signInGoogle(serverAuthCode: String): GoogleSession =
+        parseGoogleSession(JSONObject(request("POST", "/auth/google", JSONObject().put("serverAuthCode", serverAuthCode))))
+
+    /** Mencabut izin Google dan menghapus token di server. */
+    fun disconnectGoogle() {
+        request("DELETE", "/auth/google")
+    }
+
+    /** Periksa email baru sekarang; mengembalikan jumlah usulan komitmen. */
+    fun scanMail(): Pair<Int, Int> {
+        val o = JSONObject(request("POST", "/mail/scan"))
+        return o.getInt("read") to o.getInt("proposed")
+    }
+
     fun capture(maskedText: String, externalRef: String? = null): List<Commitment> {
         val body = JSONObject().put("maskedText", maskedText).put("kind", "notification")
         if (externalRef != null) body.put("externalRef", externalRef)

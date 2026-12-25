@@ -8,7 +8,10 @@ Semua rute data memakai header `Authorization: Bearer <token>`. Token didapat da
 |---|---|---|
 | GET /demo/profiles | | `{profiles}` |
 | POST /demo/session | `{profile}` | `{userId, token, expiresIn, label, banner, messages, events}` |
-| POST /auth/google | `{idToken, serverAuthCode?}` | `{userId, linked, token, expiresIn}` |
+| GET /auth/config | | `{googleClientId}` (null bila belum dikonfigurasi) |
+| POST /auth/google | `{serverAuthCode}` (atau `idToken`) | `{userId, linked, missing, email, token, expiresIn}` |
+| DELETE /auth/google | | `{revoked}`; izin dicabut dan token dihapus |
+| POST /mail/scan | | `{read, proposed, failed}` (paling banyak 5 email) |
 | POST /capture | `{maskedText, kind: notification/share/email, externalRef?}` | `{created, duplicates, modelId, escalated}` |
 | GET /commitments?direction=&status= | | `{commitments}` |
 | POST /commitments/:id/decision | `{decision: approve/reject}` | `{commitment, task?}` |

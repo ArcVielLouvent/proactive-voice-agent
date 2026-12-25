@@ -48,3 +48,15 @@ internal fun parseServerMsg(o: JSONObject): ServerMsg = when (val t = o.getStrin
     "error" -> ServerMsg.Error(o.getString("code"), o.getString("message"))
     else -> ServerMsg.Unknown(t)
 }
+
+data class GoogleSession(val token: String, val linked: Boolean, val email: String, val missing: List<String>)
+
+fun parseGoogleSession(o: JSONObject): GoogleSession {
+    val missing = o.optJSONArray("missing")
+    return GoogleSession(
+        token = o.getString("token"),
+        linked = o.optBoolean("linked", false),
+        email = o.optString("email", ""),
+        missing = (0 until (missing?.length() ?: 0)).map { missing!!.getString(it) },
+    )
+}

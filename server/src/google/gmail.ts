@@ -62,7 +62,7 @@ export class GmailGateway implements MailGateway {
   }
 
   async listRecent(userId: string): Promise<MailSummary[]> {
-    const list = (await this.auth.call(userId, `${BASE}/messages?maxResults=20&q=${encodeURIComponent("in:inbox newer_than:2d")}`)) as { messages?: { id: string }[] } | null;
+    const list = (await this.auth.call(userId, `${BASE}/messages?maxResults=15&q=${encodeURIComponent("in:inbox newer_than:2d")}`)) as { messages?: { id: string }[] } | null;
     const all = await Promise.all((list?.messages ?? []).map((x) => this.raw(userId, x.id)));
     return all.filter((m): m is GmailMessage => !!m).map((m) => this.toSummary(m));
   }

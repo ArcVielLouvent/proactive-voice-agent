@@ -14,7 +14,7 @@ export const PARAMS = {
   dedupWindowHours: 24,
   snoozeMinutes: 30,
   escalationConfidence: 0.6,
-  modelTimeoutMs: { U: 4000, P: 20000, B: 60000, BG: 120000 },
+  modelTimeoutMs: { U: 8000, P: 20000, B: 60000, BG: 120000 },
   circuit: { failures: 3, openMs: 60_000 },
   pendingExpiryMs: { voice: 60_000, popup: 15 * 60_000 },
   scanIntervalMinutes: 60,

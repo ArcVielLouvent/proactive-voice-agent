@@ -5,6 +5,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import dev.kurotech.voiceagent.net.ApiClient
+import dev.kurotech.voiceagent.net.ApiException
 import java.util.concurrent.Executors
 
 /**
@@ -32,7 +33,13 @@ class AgentNotificationListener : NotificationListenerService() {
         val url = store.getString("server_url", BuildConfig.SERVER_URL)
         sender.execute {
             try {
-                ApiClient(url, token).capture(item.maskedText, item.externalRef)
+                try {
+                    ApiClient(url, token).capture(item.maskedText, item.externalRef)
+                } catch (e: ApiException) {
+                    // token Google berumur 1 jam: perbarui sekali lalu ulangi
+                    if (e.code != 401 || store.getString("account", "") != "google" || !GoogleLogin.refreshToken(applicationContext, store)) throw e
+                    ApiClient(url, store.getString("token", "")).capture(item.maskedText, item.externalRef)
+                }
             } catch (e: Exception) {
                 recent.forget(item.externalRef)
                 Log.w("CAPTURE", "gagal mengirim: ${e::class.java.simpleName}")

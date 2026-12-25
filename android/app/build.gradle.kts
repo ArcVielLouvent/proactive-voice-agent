@@ -14,8 +14,8 @@ android {
         applicationId = "dev.kurotech.voiceagent"
         minSdk = 26 // nilai awal usulan (SRS Lampiran A); diverifikasi di HP target
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
     buildFeatures { buildConfig = true }
@@ -42,6 +42,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
     testImplementation("junit:junit:4.13.2")
     // implementasi org.json sungguhan untuk uji unit JVM (android.jar hanya berisi stub)
     testImplementation("org.json:json:20240303")

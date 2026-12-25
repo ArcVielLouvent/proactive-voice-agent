@@ -20,4 +20,4 @@ PORT=8080 DATABASE_URL=postgres://... JWT_SECRET=... node dist/src/start.js
 2. OAuth consent screen mode Testing; daftarkan akun penguji. Scope: `gmail.readonly`, `gmail.send`, `calendar.events`.
 3. Buat OAuth client jenis Web (untuk server) dan jenis Android (package `dev.kurotech.voiceagent` + SHA-1 kunci penanda tangan).
 4. Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` (client Web) sebagai secret Worker.
-5. Aplikasi Android mengirim `idToken` dan `serverAuthCode` ke `POST /auth/google` (lihat `docs/TUGAS_TIM.md`, tugas A1).
+5. Tombol **Masuk dengan Google** muncul di aplikasi setelah kedua secret terisi (dicek lewat `GET /auth/config`). Status Testing: izin penguji berlaku 7 hari, lalu harus masuk ulang.

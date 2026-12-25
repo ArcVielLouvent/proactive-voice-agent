@@ -43,6 +43,13 @@ r = await call("POST", `/actions/${id}/decision`, { channel: "voice", decision: 
 check("konfirmasi 1", r, r.json.messages?.[0]?.type === "approval.request");
 r = await call("POST", `/actions/${id}/decision`, { channel: "popup", decision: "approve" });
 check("konfirmasi 2 lalu kirim", r, r.json.messages?.[0]?.status === "EXECUTED");
+r = await call("GET", "/auth/config");
+check("konfigurasi Google", r, "googleClientId" in r.json, r.json.googleClientId ? "aktif" : "belum diisi");
+// model asli: hanya diperiksa, kegagalan kuota gratis tidak menggagalkan uji inti
+r = await call("POST", "/command", { text: "besok aku ada jadwal apa aja?" });
+out.push(`INFO perintah bebas: HTTP ${r.status} ${r.ms} ms ${JSON.stringify(r.json.messages?.[0]?.text ?? r.json.messages?.[0]?.message ?? r.json).slice(0, 160)}`);
+r = await call("POST", "/capture", { maskedText: "Bu Sari: tolong kirim notulen rapat hari Senin jam 9 ya", kind: "notification", externalRef: `smoke-${Date.now()}` });
+out.push(`INFO ekstraksi pesan baru: HTTP ${r.status} ${r.ms} ms model=${r.json.modelId ?? "-"} usulan=${r.json.created?.length ?? 0} ${r.json.created?.[0]?.title ?? r.json.detail ?? ""}`);
 r = await call("GET", "/audit/verify");
 check("audit sah", r, r.json.ok === true, `entri=${r.json.entries}`);
 for (let i = 0; i < 3; i++) {

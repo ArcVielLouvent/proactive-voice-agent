@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { generateKeyPairSync } from "node:crypto";
-import { GoogleAuth } from "../src/google/oauth.js";
+import { createSign, generateKeyPairSync } from "node:crypto";
+import { GOOGLE_SCOPES, GoogleAuth } from "../src/google/oauth.js";
 import { GmailGateway, buildMime, parseAddress } from "../src/google/gmail.js";
 import { GoogleCalendarGateway, toCalEvent } from "../src/google/calendar.js";
 import { FcmSink } from "../src/google/fcm.js";
@@ -74,5 +74,48 @@ describe("FCM", () => {
     await new FcmSink(sa, async () => ["t1", "t2"], fetchFn).send("u1", { channel: "notification", title: "Rapat", body: "1 jam lagi" });
     expect(calls.filter((c) => c.url.includes("messages:send"))).toHaveLength(2);
     await expect(new FcmSink(sa, async () => [], fetchFn).send("u1", { channel: "notification", title: "a", body: "b" })).rejects.toThrow();
+  });
+});
+
+describe("masuk dengan Google", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
+  const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const data = `${enc({ alg: "RS256", kid: "k1" })}.${enc({ iss: "https://accounts.google.com", aud: "c", sub: "77", email: "uji@contoh.example", exp: 4102444800 })}`;
+  const idToken = `${data}.${createSign("RSA-SHA256").update(data).sign(privateKey).toString("base64url")}`;
+
+  function world(scope: string, refresh = true) {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string | URL, init?: RequestInit) => {
+      urls.push(String(url));
+      if (String(url).endsWith("/certs")) return new Response(JSON.stringify({ keys: [jwk] }));
+      if (String(url).endsWith("/token")) return new Response(JSON.stringify({ access_token: "a", expires_in: 3600, id_token: idToken, scope, ...(refresh && String(init?.body).includes("authorization_code") ? { refresh_token: "r" } : {}) }));
+      return new Response("{}");
+    }) as typeof fetch;
+    const accounts = new MemoryAccountStore();
+    return { auth: new GoogleAuth({ clientId: "c", clientSecret: "s" }, accounts, new SecretBox("k".repeat(32)), fetchFn), accounts, urls };
+  }
+
+  it("cukup dengan serverAuthCode: identitas diambil dari hasil penukaran", async () => {
+    const { auth, accounts } = world(["openid", "email", ...GOOGLE_SCOPES].join(" "));
+    const out = (await auth.signIn({ serverAuthCode: "kode" }))!;
+    expect(out).toMatchObject({ linked: true, missing: [], email: "uji@contoh.example" });
+    expect((await accounts.get(out.userId))!.refreshTokenEnc).not.toContain("r\n");
+  });
+  it("izin yang tidak dicentang dilaporkan", async () => {
+    const { auth } = world(`openid ${GOOGLE_SCOPES[0]}`);
+    expect((await auth.signIn({ serverAuthCode: "kode" }))!.missing).toEqual(GOOGLE_SCOPES.slice(1));
+  });
+  it("tanpa refresh token akun belum tersambung (aplikasi meminta persetujuan ulang)", async () => {
+    const { auth } = world(GOOGLE_SCOPES.join(" "), false);
+    expect((await auth.signIn({ serverAuthCode: "kode" }))!.linked).toBe(false);
+  });
+  it("putus: izin dicabut, token dihapus, tetap dikenali sebagai pengguna Google", async () => {
+    const { auth, accounts, urls } = world(GOOGLE_SCOPES.join(" "));
+    const { userId } = (await auth.signIn({ serverAuthCode: "kode" }))!;
+    expect(await auth.disconnect(userId)).toEqual({ revoked: true });
+    expect(urls.some((u) => u.endsWith("/revoke"))).toBe(true);
+    expect(await accounts.get(userId)).toBeNull();
+    expect(await accounts.isGoogleUser(userId)).toBe(true);
   });
 });

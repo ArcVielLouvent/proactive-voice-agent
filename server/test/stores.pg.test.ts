@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import pg from "pg";
 import { createServices } from "../src/services.js";
-import { PgSettingsStore, PgAuditStore } from "../src/db/stores.js";
+import { PgSettingsStore, PgAuditStore, PgAccountStore } from "../src/db/stores.js";
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("Postgres: aksi, audit, saklar, dan tugas bertahan setelah restart", () => {
@@ -58,5 +58,18 @@ describe.skipIf(!url)("Postgres: aksi, audit, saklar, dan tugas bertahan setelah
     expect((await repo.listOpenTasks(userId)).map((x) => x.id)).toContain(t.id);
     expect(await repo.completeTask(userId, t.id)).toBe(true);
     expect(await repo.completeTask(userId, t.id)).toBe(false);
+  });
+  it("akun Google: simpan, baca, dan putus", async () => {
+    const accounts = new PgAccountStore(pool);
+    const sub = `uji-${Date.now()}`;
+    const id = await accounts.upsertUser({ sub, email: "uji@contoh.example" });
+    expect(await accounts.upsertUser({ sub })).toBe(id);
+    expect(await accounts.get(id)).toBeNull();
+    await accounts.saveTokens({ userId: id, googleSub: sub, refreshTokenEnc: Buffer.from("sandi").toString("base64"), scopes: "a b" });
+    expect(await accounts.get(id)).toMatchObject({ refreshTokenEnc: Buffer.from("sandi").toString("base64"), scopes: "a b" });
+    expect(await accounts.listLinked()).toContain(id);
+    await accounts.unlink(id);
+    expect(await accounts.get(id)).toBeNull();
+    expect(await accounts.isGoogleUser(id)).toBe(true);
   });
 });

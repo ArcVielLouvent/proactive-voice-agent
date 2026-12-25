@@ -1,8 +1,8 @@
 import { LlmHttpError, ModelRouter, type LlmClient, type LlmRequest, type TaskClass } from "../core/router.js";
 
 /**
- * Klien model (hanya tier gratis). Nama model dapat diatur lewat env karena katalog model gratis
- * berubah; nilai bawaan di bawah BELUM diverifikasi terhadap katalog terkini dan harus dicek sebelum dipakai.
+ * Klien model (hanya tier gratis). Nama model dapat diatur lewat env karena katalog model gratis berubah.
+ * Bawaan dicek 25 Des 2026 terhadap halaman deprecation Groq dan Gemini serta router gratis OpenRouter.
  */
 type FetchFn = typeof fetch;
 
@@ -19,6 +19,7 @@ export class OpenAiCompatClient implements LlmClient {
     private readonly model: string,
     private readonly fetchFn: FetchFn = fetch,
     private readonly extraHeaders: Record<string, string> = {},
+    private readonly extraBody: Record<string, unknown> = {},
   ) {}
 
   async complete(req: LlmRequest, timeoutMs: number): Promise<string> {
@@ -26,7 +27,7 @@ export class OpenAiCompatClient implements LlmClient {
       ...(req.system ? [{ role: "system", content: req.system }] : []),
       { role: "user", content: req.prompt },
     ];
-    const body: Record<string, unknown> = { model: this.model, messages, temperature: 0.1 };
+    const body: Record<string, unknown> = { model: this.model, messages, temperature: 0.1, ...this.extraBody };
     if (req.expectJson) body.response_format = { type: "json_object" };
     const res = await this.fetchFn(`${this.baseUrl}/chat/completions`, {
       method: "POST",
@@ -54,7 +55,7 @@ export class GeminiClient implements LlmClient {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
     const body: Record<string, unknown> = {
       contents: [{ role: "user", parts: [{ text: req.prompt }] }],
-      generationConfig: { temperature: 0.1, ...(req.expectJson ? { responseMimeType: "application/json" } : {}) },
+      generationConfig: req.expectJson ? { responseMimeType: "application/json" } : {},
     };
     if (req.system) body.systemInstruction = { parts: [{ text: req.system }] };
     const res = await this.fetchFn(url, {
@@ -75,17 +76,18 @@ export interface Env { [k: string]: string | undefined }
 
 /** Rantai model per kelas tugas (SRS 4.1.1). Hanya penyedia yang kuncinya ada yang ikut. */
 export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = fetch, now?: () => number, demoFallback?: LlmClient): ModelRouter {
-  const groq = env.GROQ_API_KEY
-    ? {
-        small: new OpenAiCompatClient("groq-small", "https://api.groq.com/openai/v1", env.GROQ_API_KEY, env.GROQ_MODEL_SMALL ?? "llama-3.1-8b-instant", fetchFn),
-        large: new OpenAiCompatClient("groq-large", "https://api.groq.com/openai/v1", env.GROQ_API_KEY, env.GROQ_MODEL_LARGE ?? "openai/gpt-oss-120b", fetchFn),
-      }
+  const key = (name: string) => env[name]?.trim() || undefined;
+  const groqKey = key("GROQ_API_KEY");
+  const geminiKey = key("GEMINI_API_KEY");
+  const openrouterKey = key("OPENROUTER_API_KEY");
+  const groqClient = (id: string, model: string) =>
+    new OpenAiCompatClient(id, "https://api.groq.com/openai/v1", groqKey!, model, fetchFn, {}, { reasoning_effort: "low" });
+  const groq = groqKey
+    ? { small: groqClient("groq-small", env.GROQ_MODEL_SMALL || "openai/gpt-oss-20b"), large: groqClient("groq-large", env.GROQ_MODEL_LARGE || "openai/gpt-oss-120b") }
     : null;
-  const gemini = env.GEMINI_API_KEY
-    ? new GeminiClient("gemini", env.GEMINI_API_KEY, env.GEMINI_MODEL ?? "gemini-2.0-flash", fetchFn)
-    : null;
-  const openrouter = env.OPENROUTER_API_KEY
-    ? new OpenAiCompatClient("openrouter-free", "https://openrouter.ai/api/v1", env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL ?? "meta-llama/llama-3.3-70b-instruct:free", fetchFn)
+  const gemini = geminiKey ? new GeminiClient("gemini", geminiKey, env.GEMINI_MODEL || "gemini-3.5-flash-lite", fetchFn) : null;
+  const openrouter = openrouterKey
+    ? new OpenAiCompatClient("openrouter-free", "https://openrouter.ai/api/v1", openrouterKey, env.OPENROUTER_MODEL || "openrouter/free", fetchFn)
     : null;
   const list = (...c: (LlmClient | null | undefined)[]) => c.filter((x): x is LlmClient => !!x);
   const chains: Record<TaskClass, LlmClient[]> = {

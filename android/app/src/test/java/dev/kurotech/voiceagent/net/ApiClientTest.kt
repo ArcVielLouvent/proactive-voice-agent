@@ -137,6 +137,17 @@ class ApiClientTest {
         assertEquals("/command", seen.last().second)
     }
 
+    @Test fun googleRoutes() {
+        reply = 200 to """{"googleClientId":null}"""
+        assertNull(client().googleClientId())
+        reply = 200 to """{"token":"t2","linked":true,"email":"uji@contoh.example","missing":[]}"""
+        val s = client(null).signInGoogle("kode")
+        assertEquals("t2", s.token); assertTrue(s.linked); assertEquals("/auth/google", seen.last().second)
+        reply = 200 to "{}"
+        client().disconnectGoogle()
+        assertEquals("DELETE", seen.last().first)
+    }
+
     @Test fun unreachableServerThrows() {
         val c = client() // ambil alamat sebelum server dimatikan
         server.stop()

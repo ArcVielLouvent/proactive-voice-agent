@@ -40,19 +40,44 @@ export class GoogleAuth {
     return verifyGoogleIdToken(idToken, this.keys.list, this.cfg.clientId, this.now());
   }
 
-  /** Masuk: verifikasi ID token; bila ada serverAuthCode, sambungkan Gmail dan Calendar. */
-  async signIn(idToken: string, serverAuthCode?: string): Promise<{ userId: string; linked: boolean } | null> {
-    const who = await this.identity(idToken);
+  get clientId() { return this.cfg.clientId; }
+
+  /**
+   * Masuk dan sambungkan. Android mengirim serverAuthCode; ID token diambil dari hasil penukarannya.
+   * `missing` berisi izin yang tidak dicentang pengguna.
+   */
+  async signIn(input: { serverAuthCode?: string; idToken?: string }): Promise<{ userId: string; linked: boolean; missing: string[]; email?: string } | null> {
+    const t = input.serverAuthCode ? await this.token({ grant_type: "authorization_code", code: input.serverAuthCode, redirect_uri: "" }) : null;
+    const idToken = t?.id_token ?? input.idToken;
+    const who = idToken ? await this.identity(idToken) : null;
     if (!who) return null;
     const userId = await this.accounts.upsertUser(who);
-    if (serverAuthCode) {
-      const t = await this.token({ grant_type: "authorization_code", code: serverAuthCode, redirect_uri: "" });
-      if (t.refresh_token) {
-        await this.accounts.saveTokens({ userId, googleSub: who.sub, refreshTokenEnc: this.box.seal(t.refresh_token, userId), scopes: t.scope ?? "" });
-        this.cache.set(userId, { token: t.access_token, exp: this.now() + t.expires_in * 1000 });
-      }
+    if (t?.refresh_token) {
+      await this.accounts.saveTokens({ userId, googleSub: who.sub, refreshTokenEnc: this.box.seal(t.refresh_token, userId), scopes: t.scope ?? "" });
+      this.cache.set(userId, { token: t.access_token, exp: this.now() + t.expires_in * 1000 });
     }
-    return { userId, linked: !!(await this.accounts.get(userId)) };
+    const account = await this.accounts.get(userId);
+    const granted = (t?.scope ?? account?.scopes ?? "").split(" ");
+    return { userId, linked: !!account, missing: account ? GOOGLE_SCOPES.filter((x) => !granted.includes(x)) : [], ...(who.email ? { email: who.email } : {}) };
+  }
+
+  /** Putuskan: cabut izin di Google dan hapus token tersimpan. Penghapusan lokal tetap jalan bila Google gagal. */
+  async disconnect(userId: string): Promise<{ revoked: boolean }> {
+    const acc = await this.accounts.get(userId);
+    let revoked = false;
+    if (acc) {
+      try {
+        const res = await this.fetchFn("https://oauth2.googleapis.com/revoke", {
+          method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ token: this.box.open(acc.refreshTokenEnc, userId) }).toString(),
+          signal: AbortSignal.timeout(10_000),
+        });
+        revoked = res.ok;
+      } catch { /* token lokal tetap dihapus */ }
+    }
+    await this.accounts.unlink(userId);
+    this.cache.delete(userId);
+    return { revoked };
   }
 
   async accessToken(userId: string): Promise<string> {

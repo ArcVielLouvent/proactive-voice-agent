@@ -7,7 +7,7 @@ Ambil satu tugas, tulis nama di kolom Pemegang, kerjakan di cabang sendiri, buka
 | ID | Tugas | Selesai bila | Target | Pemegang |
 |---|---|---|---|---|
 | A0 | Pasang APK dari halaman Releases, jalankan `docs/SPIKES.md` dan alur demo | Hasil tiap spike dan bug dicatat | 25 Des | |
-| A1 | Masuk dengan Google, kirim `idToken` + `serverAuthCode` ke `/auth/google`, simpan token, ulangi masuk saat 401 (FR-ONB) | `linked: true` dengan akun penguji | 27 Des | |
+| A1 | Tombol login Google **sudah dibuat** (25 Des). Sisa: uji di HP dengan akun penguji (login, briefing, periksa email, putus) dan rapikan tampilan | Semua langkah berhasil di HP | 27 Des | |
 | A2 | Bubble melayang + cincin kapasitas dari `/briefing` → `capacity.ring` (FR-UI-01, FR-BAL-04) | Warna berubah sesuai data, ketuk membuka sesi | 29 Des | |
 | A3 | Sesi suara: STT, TTS, sela (barge-in), frasa penutup; kirim teks ke `/command` atau `/ws` (FR-VOICE-01 s.d. 05, 07) | "Jadwal hari ini apa?" dijawab suara; menyela menghentikan suara | 31 Des | |
 | A4 | Kartu persetujuan untuk jawaban `/command` (pakai pola di `CommitmentsActivity`) | R2 satu ketukan, R3 dua ketukan | 31 Des | |

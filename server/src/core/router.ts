@@ -47,9 +47,10 @@ export class ModelRouter {
       try {
         const text = await client.complete(req, PARAMS.modelTimeoutMs[cls]);
         if (req.expectJson) {
-          try { JSON.parse(text); } catch {
+          try { JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")); } catch {
             this.fail(client.id);
             attempts.push(`${client.id}:invalid-json`);
+            console.warn(`model ${client.id} gagal: keluaran bukan JSON`);
             continue; // coba model berikutnya (lebih kuat)
           }
         }
@@ -58,6 +59,8 @@ export class ModelRouter {
       } catch (e) {
         this.fail(client.id);
         attempts.push(`${client.id}:${e instanceof LlmHttpError ? e.status : "error"}`);
+        // hanya id dan status; isi pesan tidak pernah dicatat
+        console.warn(`model ${client.id} gagal: ${e instanceof LlmHttpError ? e.status : e instanceof Error ? e.name : "error"}`);
       }
     }
     throw new RouterExhausted(attempts);

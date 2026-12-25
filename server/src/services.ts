@@ -36,7 +36,10 @@ export interface Services {
 /** Akun yang tersambung Google memakai layanan asli; akun demo memakai tiruan dan tidak pernah sebaliknya. */
 const routed = <T extends object>(accounts: AccountStore, real: T | undefined, fake: T, methods: (keyof T)[]): T =>
   Object.fromEntries(methods.map((m) => [m, async (userId: string, ...rest: unknown[]) => {
-    const target = real && (await accounts.get(userId)) ? real : fake;
+    const linked = !!real && !!(await accounts.get(userId));
+    // pengguna Google yang sudah memutuskan tidak boleh diam-diam memakai tiruan dan "berhasil"
+    if (!linked && real && (await accounts.isGoogleUser(userId))) throw new Error("akun Google belum tersambung");
+    const target = linked ? real : fake;
     return (target[m] as (...a: unknown[]) => unknown).call(target, userId, ...rest);
   }])) as T;
 
