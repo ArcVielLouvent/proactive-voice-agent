@@ -1,3 +1,4 @@
+import { httpFetch } from "../core/http.js";
 import { createSign } from "node:crypto";
 import type { Notification, NotificationSink } from "../worker/reminderService.js";
 
@@ -7,7 +8,7 @@ type FetchFn = typeof fetch;
 
 export class FcmSink implements NotificationSink {
   private cached: { token: string; exp: number } | null = null;
-  constructor(private sa: ServiceAccount, private devices: (userId: string) => Promise<string[]>, private fetchFn: FetchFn = fetch, private now: () => number = Date.now) {}
+  constructor(private sa: ServiceAccount, private devices: (userId: string) => Promise<string[]>, private fetchFn: FetchFn = httpFetch, private now: () => number = Date.now) {}
 
   private async accessToken() {
     if (this.cached && this.cached.exp - 60_000 > this.now()) return this.cached.token;

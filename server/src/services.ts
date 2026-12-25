@@ -1,3 +1,4 @@
+import { httpFetch } from "./core/http.js";
 import pg from "pg";
 import { PgDemoCalendar, PgDemoMail } from "./db/demoStores.js";
 import { randomBytes } from "node:crypto";
@@ -62,7 +63,7 @@ export function createServices(env: Env, opts: { pool?: pg.Pool; now?: () => Dat
   const audit: AuditStore = pool ? new PgAuditStore(pool) : new MemoryAuditStore();
   const accounts: AccountStore = pool ? new PgAccountStore(pool) : new MemoryAccountStore();
   const demoFallback = env.DEMO_FALLBACK === "0" ? undefined : new DemoLlmClient();
-  const router = opts.router ?? buildRouterFromEnv(env, fetch, undefined, demoFallback);
+  const router = opts.router ?? buildRouterFromEnv(env, httpFetch, undefined, demoFallback);
 
   const demoMail = pool ? new PgDemoMail(pool) : new FakeMailGateway();
   const demoCalendar = pool ? new PgDemoCalendar(pool) : new FakeCalendarGateway();

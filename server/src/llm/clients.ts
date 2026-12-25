@@ -1,3 +1,4 @@
+import { httpFetch } from "../core/http.js";
 import { LlmHttpError, ModelRouter, type LlmClient, type LlmRequest, type TaskClass } from "../core/router.js";
 
 /**
@@ -17,7 +18,7 @@ export class OpenAiCompatClient implements LlmClient {
     private readonly baseUrl: string,
     private readonly apiKey: string,
     private readonly model: string,
-    private readonly fetchFn: FetchFn = fetch,
+    private readonly fetchFn: FetchFn = httpFetch,
     private readonly extraHeaders: Record<string, string> = {},
     private readonly extraBody: Record<string, unknown> = {},
   ) {}
@@ -48,7 +49,7 @@ export class GeminiClient implements LlmClient {
     public readonly id: string,
     private readonly apiKey: string,
     private readonly model: string,
-    private readonly fetchFn: FetchFn = fetch,
+    private readonly fetchFn: FetchFn = httpFetch,
   ) {}
 
   async complete(req: LlmRequest, timeoutMs: number): Promise<string> {
@@ -75,7 +76,7 @@ export class GeminiClient implements LlmClient {
 export interface Env { [k: string]: string | undefined }
 
 /** Rantai model per kelas tugas (SRS 4.1.1). Hanya penyedia yang kuncinya ada yang ikut. */
-export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = fetch, now?: () => number, demoFallback?: LlmClient): ModelRouter {
+export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = httpFetch, now?: () => number, demoFallback?: LlmClient): ModelRouter {
   const key = (name: string) => env[name]?.trim() || undefined;
   const groqKey = key("GROQ_API_KEY");
   const geminiKey = key("GEMINI_API_KEY");

@@ -1,3 +1,4 @@
+import { httpFetch } from "../core/http.js";
 import { verifyGoogleIdToken, type GoogleIdentity, type Jwk } from "../core/auth.js";
 import { SecretBox } from "../core/crypto.js";
 import type { AccountStore } from "../db/stores.js";
@@ -19,7 +20,7 @@ export class GoogleError extends Error {
 export class GoogleAuth {
   private cache = new Map<string, { token: string; exp: number }>();
   private keys: { at: number; list: Jwk[] } | null = null;
-  constructor(private cfg: GoogleConfig, private accounts: AccountStore, private box: SecretBox, private fetchFn: FetchFn = fetch, private now: () => number = Date.now) {}
+  constructor(private cfg: GoogleConfig, private accounts: AccountStore, private box: SecretBox, private fetchFn: FetchFn = httpFetch, private now: () => number = Date.now) {}
 
   private async token(params: Record<string, string>) {
     const res = await this.fetchFn("https://oauth2.googleapis.com/token", {
