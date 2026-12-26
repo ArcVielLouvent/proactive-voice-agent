@@ -26,15 +26,20 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
         root.addView(TextView(this).apply {
-            text = "Spike jalur pemicu. Hasil: adb logcat -s SPIKE"
-            textSize = 16f
+            text = "Noters"
+            textSize = 28f
         })
         fun add(label: String, onClick: () -> Unit) =
             root.addView(Button(this).apply { text = label; setOnClickListener { onClick() } })
 
-        add("Buku Komitmen (mode demo)") { startActivity(Intent(this, CommitmentsActivity::class.java)) }
+        add("Buku Komitmen") { startActivity(Intent(this, CommitmentsActivity::class.java)) }
         add("Pengaturan (suara, balasan, aplikasi notifikasi)") {
             startActivity(Intent(this, OnboardingActivity::class.java).putExtra(OnboardingActivity.EXTRA_SETTINGS_MODE, true))
+        }
+        // alat uji perangkat disembunyikan dari pengguna biasa; layar Beranda menggantikan layar ini
+        val first = root.childCount
+        add("Alat uji perangkat") {
+            for (i in first + 1 until root.childCount) root.getChildAt(i).visibility = android.view.View.VISIBLE
         }
         add("Minta izin mikrofon dan notifikasi") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -48,13 +53,14 @@ class MainActivity : Activity() {
                 catch (e: Exception) { android.util.Log.e("SPIKE", "A1-latar belakang DITOLAK: ${e::class.java.simpleName}") }
             }, 15_000)
         }
-        add("A2: buka akses notifikasi (aktifkan Voice Agent)") {
+        add("A2: buka akses notifikasi (aktifkan Noters)") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
         add("A3: notifikasi layar penuh (kunci layar, lalu tekan)") { fullScreenTest() }
         add("B: pilih asisten default") {
             startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
         }
+        for (i in first + 1 until root.childCount) root.getChildAt(i).visibility = android.view.View.GONE
         setContentView(root)
     }
 

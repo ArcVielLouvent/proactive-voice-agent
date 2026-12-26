@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk "proactive-voice-agent-$GITHUB_REF_NAME.apk"
-          gh release create "$GITHUB_REF_NAME" "proactive-voice-agent-$GITHUB_REF_NAME.apk" --prerelease \
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Noters-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" "Noters-$GITHUB_REF_NAME.apk" --prerelease \
             --title "$GITHUB_REF_NAME (pratinjau)" \
             --notes "APK uji. Pasang di Android 8 ke atas (izinkan pemasangan dari sumber ini). Buka Buku Komitmen, pilih profil demo. Semua data demo sintetis. Belum ada suara dan bubble."

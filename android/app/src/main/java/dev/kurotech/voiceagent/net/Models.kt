@@ -15,6 +15,7 @@ sealed class ServerMsg {
     data class ApprovalRequest(val actionId: String, val readback: String, val tier: String, val expiresAt: Long) : ServerMsg()
     data class ActionResult(val actionId: String, val status: String) : ServerMsg()
     data class Sentence(val text: String) : ServerMsg()
+    data class Trace(val text: String) : ServerMsg()
     data class Error(val code: String, val message: String) : ServerMsg()
     data class Unknown(val type: String) : ServerMsg()
 }
@@ -45,6 +46,7 @@ internal fun parseServerMsg(o: JSONObject): ServerMsg = when (val t = o.getStrin
     "approval.request" -> ServerMsg.ApprovalRequest(o.getString("actionId"), o.getString("readback"), o.getString("tier"), o.optLong("expiresAt"))
     "action.result" -> ServerMsg.ActionResult(o.getString("actionId"), o.getString("status"))
     "assistant.sentence" -> ServerMsg.Sentence(o.getString("text"))
+    "agent.trace" -> ServerMsg.Trace(o.getString("text"))
     "error" -> ServerMsg.Error(o.getString("code"), o.getString("message"))
     else -> ServerMsg.Unknown(t)
 }

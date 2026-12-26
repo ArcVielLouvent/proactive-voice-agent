@@ -149,8 +149,8 @@ class ApiClientTest {
     }
 
     @Test fun unreachableServerThrows() {
-        val c = client() // ambil alamat sebelum server dimatikan
-        server.stop()
+        // port 1 tidak pernah didengarkan; menutup server uji lalu memakai portnya bisa berlomba
+        val c = ApiClient("http://127.0.0.1:1/", "tok-1", 3000)
         try { c.commitments(); throw AssertionError("seharusnya gagal") } catch (e: java.io.IOException) { /* diharapkan */ }
     }
 }
