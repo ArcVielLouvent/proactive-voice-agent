@@ -18,9 +18,11 @@ draws = [
 ]
 for i, (at, text) in enumerate(captions):
     until = captions[i + 1][0] if i + 1 < len(captions) else 999
-    file = out / f"teks-{i}.txt"
-    file.write_text(textwrap.fill(text, 40))
-    draws.append(f"drawtext=fontfile={FONT}:textfile={file}:fontsize=44:line_spacing=18:fontcolor=white:x=780:y=430:enable='between(t,{at},{until})'")
+    # tiap baris digambar sendiri: ffmpeg tertentu menampilkan karakter baris baru sebagai kotak
+    for row, line in enumerate(textwrap.wrap(text, 40)):
+        file = out / f"teks-{i}-{row}.txt"
+        file.write_text(line)
+        draws.append(f"drawtext=fontfile={FONT}:textfile={file}:fontsize=44:fontcolor=white:x=780:y={430 + row * 64}:enable='between(t,{at},{until})'")
 chain.append(last + ",".join(draws) + "[v]")
 subprocess.run([
     "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x101826:s=1920x1080:r=30", "-i", str(out / "mentah.mp4"),
