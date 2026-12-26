@@ -100,7 +100,7 @@ export class Orchestrator {
     try {
       const call = await this.interpret(userId, utterance);
       const { tool, ...args } = call;
-      const trace: ServerMessage = { type: "agent.trace", text: `Model memilih alat: ${tool} ${JSON.stringify(args).slice(0, 200)}` };
+      const trace: ServerMessage = { type: "agent.trace", text: `Model memilih alat: ${tool}${Object.keys(args).length ? ` (${Object.entries(args).map(([k, v]) => `${k}: ${String(v)}`).join(", ").slice(0, 200)})` : ""}` };
       return [...(await this.run(userId, call)), trace];
     } catch (e) {
       if (e instanceof FeatureDisabledError) return [say("Draf dan kirim balasan sedang Anda matikan di pengaturan.")];

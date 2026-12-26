@@ -73,6 +73,7 @@ data class Overview(
     val capacityMinutes: Int,
     val loadMinutes: Int,
     val ring: String,
+    val holiday: Boolean,
 )
 
 fun parseOverview(o: JSONObject): Overview {
@@ -89,5 +90,6 @@ fun parseOverview(o: JSONObject): Overview {
         capacityMinutes = cap?.optInt("capacity") ?: 0,
         loadMinutes = cap?.optInt("load") ?: 0,
         ring = cap?.optString("ring") ?: "green",
+        holiday = (cap?.optJSONArray("holidays")?.length() ?: 0) > 0,
     )
 }

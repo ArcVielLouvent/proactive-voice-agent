@@ -66,7 +66,12 @@ export const EXTRACTION_SYSTEM = [
 export function buildExtractionPrompt(maskedText: string, now: Date, tzLabel = "WIB (UTC+7)"): string {
   const local = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 19);
   const day = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][new Date(`${local}Z`).getUTCDay()];
-  return `Sekarang: ${day} ${local}+07:00 (zona waktu pengguna ${tzLabel}).\nPesan (tersamar):\n"""\n${maskedText}\n"""`;
+  const names = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const upcoming = Array.from({ length: 8 }, (_, i) => {
+    const d = new Date(Date.parse(`${local.slice(0, 10)}T00:00:00Z`) + (i + 1) * 86_400_000);
+    return `${names[d.getUTCDay()]} ${d.toISOString().slice(0, 10)}`;
+  }).join(", ");
+  return `Sekarang: ${day} ${local}+07:00 (zona waktu pengguna ${tzLabel}).\nHari-hari berikutnya: ${upcoming}. Nama hari di pesan berarti tanggal terdekat di daftar itu.\nPesan (tersamar):\n"""\n${maskedText}\n"""`;
 }
 
 /** Model kadang membungkus JSON dengan pagar kode; kupas sebelum memvalidasi. */
@@ -82,6 +87,12 @@ export interface ExtractionOutcome {
   escalated: boolean;
 }
 
+/** Janji baru tidak mungkin jatuh tempo kemarin: tenggat seperti itu salah hitung model, jadi dibuang. */
+export function dropPastDue(result: ExtractionResult, now: Date): ExtractionResult {
+  const limit = now.getTime() - 24 * 3_600_000;
+  return { commitments: result.commitments.map(({ dueIso, ...c }) => (dueIso && Date.parse(dueIso) >= limit ? { ...c, dueIso } : c)) };
+}
+
 export async function extractCommitments(router: ModelRouter, maskedText: string, now: Date): Promise<ExtractionOutcome> {
   const req = { system: EXTRACTION_SYSTEM, prompt: buildExtractionPrompt(maskedText, now), expectJson: true };
   const first = await router.route("U", req);
@@ -95,15 +106,15 @@ export async function extractCommitments(router: ModelRouter, maskedText: string
       console.warn(`skema ekstraksi ditolak (${second.modelId}): ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}:${i.code}`).join(", ")}`);
       throw new Error("Ekstraksi gagal: keluaran model tidak sesuai skema");
     }
-    return { result: parsed.data, modelId: second.modelId, escalated: true };
+    return { result: dropPastDue(parsed.data, now), modelId: second.modelId, escalated: true };
   }
   const minConf = Math.min(1, ...parsed.data.commitments.map((c) => c.confidence));
   if (parsed.data.commitments.length > 0 && shouldEscalate(minConf, false)) {
     const second = await router.route("P", req);
     const again = ExtractionResult.safeParse(parseModelJson(second.text));
-    if (again.success) return { result: again.data, modelId: second.modelId, escalated: true };
+    if (again.success) return { result: dropPastDue(again.data, now), modelId: second.modelId, escalated: true };
   }
-  return { result: parsed.data, modelId: first.modelId, escalated: false };
+  return { result: dropPastDue(parsed.data, now), modelId: first.modelId, escalated: false };
 }
 
 export const ESCALATION_CONFIDENCE = PARAMS.escalationConfidence;
