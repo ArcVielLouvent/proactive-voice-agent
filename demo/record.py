@@ -143,7 +143,7 @@ def flow():
 
     press("Tanya", scroll=False)
     say("Perintah bebas berbahasa Indonesia. Model memilih alat; waktu dan data dihitung oleh kode.")
-    tap(find("Contoh: jadwalkan", exact=False, scroll=False))
+    tap(find("Tulis perintah", exact=False, scroll=False))
     adb("shell", "input", "text", "besok%sjam%s10%sjadwalkan%srapat%sevaluasi%sselama%ssatu%sjam")
     time.sleep(2)
     hide_keyboard()
