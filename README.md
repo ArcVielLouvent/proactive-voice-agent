@@ -1,8 +1,8 @@
-# Proactive Voice Agent
+# Noters
 
 Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, dan menindaklanjuti komitmen pengguna, dengan persetujuan lisan sebelum setiap aksi yang mengubah sesuatu. Entri Tech League 2026 GDGoC IPB, cabang Software Development. Nama produk belum ditetapkan (nama repositori adalah nama kerja).
 
-> **Status (24 Des 2026): server online, APK pratinjau tersedia.** Server: https://proactive-voice-agent.armandalfarizy84.workers.dev (Cloudflare Workers + Neon). APK: [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases). Belum ada: suara, bubble, model AI asli (masih model demo berlabel `demo-fallback`), dan Google. Aplikasi belum diuji di HP fisik. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
+> **Status (25 Des 2026): server online, APK pratinjau tersedia.** Server: https://proactive-voice-agent.armandalfarizy84.workers.dev (Cloudflare Workers + Neon). APK: [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases). Belum ada: suara, bubble, model AI asli (masih model demo berlabel `demo-fallback`), dan Google. Aplikasi belum diuji di HP fisik. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
 
 ### Pasang di Android (8.0 ke atas)
 1. Unduh berkas APK dari [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases) lalu buka; izinkan pemasangan dari sumber tersebut.

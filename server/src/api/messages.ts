@@ -25,6 +25,8 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 export type ServerMessage =
   | { type: "state.change"; state: SessionState }
   | { type: "assistant.sentence"; text: string }
+  /** jejak pemanggilan alat, agar pengguna melihat apa yang dikerjakan agen */
+  | { type: "agent.trace"; text: string }
   | { type: "approval.request"; actionId: string; readback: string; tier: string; expiresAt: number }
   | { type: "action.result"; actionId: string; status: string }
   | { type: "capacity.update"; ring: "green" | "yellow" | "red" }

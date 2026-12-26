@@ -30,6 +30,7 @@ class CommitmentsActivity : Activity() {
     private var commitments: List<Commitment> = emptyList()
     private var googleClientId: String? = null
     private var forcedConsent = false
+    private val trace = ArrayDeque<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,10 +117,6 @@ class CommitmentsActivity : Activity() {
         content.addView(label("Masuk sebagai ${store.getString("email", "akun Google")}"))
         content.addView(label("Server membaca pengirim, subjek, dan cuplikan email serta kalender Anda. Balasan dan acara baru hanya dijalankan setelah Anda setujui. Data yang disamarkan diproses model AI gratis: pakai akun uji.", 13f))
         content.addView(Button(this).apply {
-            text = "Daily Briefing"
-            setOnClickListener { bg({ api().briefing() }) { showText("Daily Briefing", it) } }
-        })
-        content.addView(Button(this).apply {
             text = "Periksa email baru"
             setOnClickListener {
                 bg({ api().scanMail() }) { (read, proposed) ->
@@ -128,15 +125,7 @@ class CommitmentsActivity : Activity() {
                 }
             }
         })
-        val input = EditText(this).apply { hint = "Contoh: jadwal besok apa?"; setSingleLine() }
-        content.addView(input)
-        content.addView(Button(this).apply {
-            text = "Kirim perintah"
-            setOnClickListener {
-                val text = input.text.toString().trim()
-                if (text.isNotEmpty()) bg({ api().command(text) }) { handle(it); refresh() }
-            }
-        })
+        renderAgent()
         content.addView(Button(this).apply { text = "Muat ulang komitmen"; setOnClickListener { refresh() } })
         content.addView(Button(this).apply {
             text = "Putuskan Google dan keluar"
@@ -221,6 +210,7 @@ class CommitmentsActivity : Activity() {
             setOnClickListener { signOut() }
         })
         content.addView(Button(this).apply { text = "Muat ulang komitmen"; setOnClickListener { refresh() } })
+        renderAgent()
         content.addView(label("Pesan masuk", 17f, true))
         for (m in s.messages) {
             content.addView(label("${m.senderName}: ${m.snippet}"))
@@ -236,6 +226,39 @@ class CommitmentsActivity : Activity() {
         }
         if (!AgentSettings(store).replyDraftingEnabled) content.addView(label("Draf dan kirim balasan dimatikan di Pengaturan."))
         renderCommitments()
+    }
+
+    /** Perintah bebas dan jejak kerja agen: apa yang dipanggil, apa yang menunggu persetujuan, apa hasilnya. */
+    private fun renderAgent() {
+        content.addView(label("Tanya atau suruh Noters", 17f, true))
+        val input = EditText(this).apply { hint = "Contoh: jadwalkan rapat besok jam 10"; setSingleLine() }
+        content.addView(input)
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Button(context).apply {
+                text = "Kirim perintah"
+                setOnClickListener {
+                    val command = input.text.toString().trim()
+                    if (command.isNotEmpty()) {
+                        note("Anda: $command")
+                        bg({ api().command(command) }) { handle(it); refresh() }
+                    }
+                }
+            })
+            addView(Button(context).apply {
+                text = "Daily Briefing"
+                setOnClickListener { bg({ api().briefing() }) { note("Briefing: $it"); render(); showText("Daily Briefing", it) } }
+            })
+        })
+        if (trace.isNotEmpty()) {
+            content.addView(label("Jejak agen", 17f, true))
+            for (line in trace) content.addView(label(line, 13f))
+        }
+    }
+
+    private fun note(line: String) {
+        trace.addFirst(line)
+        while (trace.size > 6) trace.removeLast()
     }
 
     private fun renderCommitments() {
@@ -260,11 +283,15 @@ class CommitmentsActivity : Activity() {
 
     private fun capture(maskedText: String, ref: String) =
         bg({ api().capture(maskedText, ref) }) { created ->
+            note("Disamarkan di HP, diekstrak model: " + (created.joinToString { it.title }.ifEmpty { "sudah pernah ditangkap" }))
             toast(if (created.isEmpty()) "Sudah pernah ditangkap." else "${created.size} usulan komitmen. Setujui untuk menjadikannya tugas.")
             refresh()
         }
 
-    private fun decide(id: String, approve: Boolean) = bg({ api().decideCommitment(id, approve) }) { refresh() }
+    private fun decide(id: String, approve: Boolean) = bg({ api().decideCommitment(id, approve) }) {
+        note(if (approve) "Anda menyetujui komitmen; tugas dibuat di database" else "Anda menolak usulan")
+        refresh()
+    }
 
     private fun reply(sourceId: String) {
         val input = EditText(this).apply { setText("Baik, terima kasih. Akan saya kerjakan sesuai tenggat.") }
@@ -276,7 +303,10 @@ class CommitmentsActivity : Activity() {
 
     private fun handle(msgs: List<ServerMsg>) {
         for (m in msgs) when (m) {
-            is ServerMsg.ApprovalRequest -> showApproval(m)
+            is ServerMsg.ApprovalRequest -> {
+                note("Menunggu persetujuan Anda (${m.tier})")
+                showApproval(m)
+            }
             is ServerMsg.ActionResult -> toast(when (m.status) {
                 "EXECUTED" -> "Sudah dijalankan."
                 "REJECTED" -> "Dibatalkan, tidak ada yang dijalankan."
@@ -284,10 +314,12 @@ class CommitmentsActivity : Activity() {
                 "FAILED" -> "Gagal dijalankan."
                 else -> m.status
             })
-            is ServerMsg.Sentence -> toast(m.text)
+            is ServerMsg.Sentence -> note("Noters: ${m.text}")
+            is ServerMsg.Trace -> note(m.text)
             is ServerMsg.Error -> toast(m.message)
             is ServerMsg.Unknown -> Unit
         }
+        render()
     }
 
     private fun showApproval(r: ServerMsg.ApprovalRequest) {

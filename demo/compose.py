@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Tempel keterangan di samping rekaman (kanvas 1920x1080). Video tidak dipotong dan kecepatannya tetap."""
+import json, subprocess, sys, textwrap
+from pathlib import Path
+
+out = Path(sys.argv[1])
+captions = json.loads((out / "keterangan.json").read_text())
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+chain = [
+    "[1:v]fps=30,scale=-2:1080[hp]",
+    "[0:v][hp]overlay=140:0:shortest=1[bg]",
+]
+last = "[bg]"
+draws = [
+    f"drawtext=fontfile={BOLD}:text='Noters':fontsize=84:fontcolor=white:x=780:y=150",
+    f"drawtext=fontfile={FONT}:text='Video uji otomatis. Satu kali rekam, data sintetis.':fontsize=28:fontcolor=0x9fb0c3:x=780:y=265",
+]
+for i, (at, text) in enumerate(captions):
+    until = captions[i + 1][0] if i + 1 < len(captions) else 999
+    file = out / f"teks-{i}.txt"
+    file.write_text(textwrap.fill(text, 40))
+    draws.append(f"drawtext=fontfile={FONT}:textfile={file}:fontsize=44:line_spacing=18:fontcolor=white:x=780:y=430:enable='between(t,{at},{until})'")
+chain.append(last + ",".join(draws) + "[v]")
+subprocess.run([
+    "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x101826:s=1920x1080:r=30", "-i", str(out / "mentah.mp4"),
+    "-filter_complex", ";".join(chain), "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
+    "-movflags", "+faststart", str(out / "Noters-video-uji.mp4"),
+], check=True)
+for f in out.glob("teks-*.txt"):
+    f.unlink()
+duration = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out / "Noters-video-uji.mp4")], capture_output=True, text=True).stdout.strip()
+print(f"::notice title=video::durasi {duration} detik")

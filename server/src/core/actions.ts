@@ -84,7 +84,10 @@ export class ActionService {
       await exec(a.userId, this.open(a).payload);
       await this.store.finish(a.userId, a.id, "EXECUTED");
       await this.d.audit.append(a.userId, "action.executed", `${a.id} ${a.tool} ok`, this.d.now(), a.id);
-      return [{ type: "action.result", actionId: a.id, status: "EXECUTED" }];
+      return [
+        { type: "action.result", actionId: a.id, status: "EXECUTED" },
+        { type: "agent.trace", text: `Alat ${a.tool} dijalankan dan dicatat di audit` },
+      ];
     } catch (e) {
       // kegagalan dilaporkan jujur; tidak pernah mengklaim berhasil (NFR-REL-03, FR-SEND-04)
       await this.store.finish(a.userId, a.id, "FAILED");
