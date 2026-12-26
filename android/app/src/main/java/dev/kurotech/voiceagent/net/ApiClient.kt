@@ -79,6 +79,8 @@ class ApiClient(baseUrl: String, private val token: String? = null, private val 
     /** Kalimat Daily Briefing yang siap dibacakan. */
     fun briefing(): String = JSONObject(request("GET", "/briefing")).getString("spoken")
 
+    fun overview(): Overview = parseOverview(JSONObject(request("GET", "/briefing")))
+
     fun commitments(direction: String? = null, status: String? = null): List<Commitment> {
         val q = listOfNotNull(direction?.let { "direction=" + URLEncoder.encode(it, "UTF-8") }, status?.let { "status=" + URLEncoder.encode(it, "UTF-8") })
             .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }

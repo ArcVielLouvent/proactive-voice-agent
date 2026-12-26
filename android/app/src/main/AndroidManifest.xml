@@ -21,10 +21,13 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:label="Noters"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.Noters">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".HomeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -33,7 +36,7 @@
         </activity>
 
         <activity
-            android:name=".CommitmentsActivity"
+            android:name=".MainActivity"
             android:exported="false" />
         <activity
             android:name=".OnboardingActivity"

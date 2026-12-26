@@ -62,3 +62,32 @@ fun parseGoogleSession(o: JSONObject): GoogleSession {
         missing = (0 until (missing?.length() ?: 0)).map { missing!!.getString(it) },
     )
 }
+
+data class AgendaItem(val title: String, val time: String, val isHost: Boolean)
+
+/** Ringkasan hari ini untuk Beranda (dari GET /briefing). */
+data class Overview(
+    val spoken: String,
+    val events: List<AgendaItem>,
+    val conflicts: List<String>,
+    val capacityMinutes: Int,
+    val loadMinutes: Int,
+    val ring: String,
+)
+
+fun parseOverview(o: JSONObject): Overview {
+    val events = o.optJSONArray("events")
+    val conflicts = o.optJSONArray("conflicts")
+    val cap = o.optJSONObject("capacity")
+    return Overview(
+        spoken = o.getString("spoken"),
+        events = (0 until (events?.length() ?: 0)).map {
+            val e = events!!.getJSONObject(it)
+            AgendaItem(e.getString("title"), e.getString("time"), e.optBoolean("isHost"))
+        },
+        conflicts = (0 until (conflicts?.length() ?: 0)).map { conflicts!!.getString(it) },
+        capacityMinutes = cap?.optInt("capacity") ?: 0,
+        loadMinutes = cap?.optInt("load") ?: 0,
+        ring = cap?.optString("ring") ?: "green",
+    )
+}

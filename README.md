@@ -6,8 +6,8 @@ Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, d
 
 ### Pasang di Android (8.0 ke atas)
 1. Unduh berkas APK dari [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases) lalu buka; izinkan pemasangan dari sumber tersebut.
-2. Buka aplikasi, selesaikan pengaturan awal, buka **Buku Komitmen**.
-3. Pilih profil demo (tanpa akun atau kata sandi). Alamat server sudah terisi.
+2. Buka aplikasi, selesaikan pengaturan awal, pilih profil demo di layar pertama.
+3. Tidak perlu akun atau kata sandi; alamat server sudah terisi.
 
 ## 1. Project header
 

@@ -148,6 +148,12 @@ class ApiClientTest {
         assertEquals("DELETE", seen.last().first)
     }
 
+    @Test fun overviewParsesCapacityAndAgenda() {
+        reply = 200 to """{"spoken":"Halo","events":[{"title":"Rapat","time":"09.00","isHost":true}],"conflicts":[],"capacity":{"capacity":500,"load":120,"ring":"green"}}"""
+        val o = client().overview()
+        assertEquals(500, o.capacityMinutes); assertEquals(120, o.loadMinutes); assertEquals("Rapat", o.events[0].title)
+    }
+
     @Test fun unreachableServerThrows() {
         // port 1 tidak pernah didengarkan; menutup server uji lalu memakai portnya bisa berlomba
         val c = ApiClient("http://127.0.0.1:1/", "tok-1", 3000)

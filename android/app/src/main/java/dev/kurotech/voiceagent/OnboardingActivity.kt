@@ -8,15 +8,21 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.ViewGroup
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
-import android.widget.TextView
 import android.widget.Toast
 import dev.kurotech.voiceagent.net.ApiClient
+import dev.kurotech.voiceagent.ui.Palette
+import dev.kurotech.voiceagent.ui.Weight
+import dev.kurotech.voiceagent.ui.add
+import dev.kurotech.voiceagent.ui.button
+import dev.kurotech.voiceagent.ui.card
+import dev.kurotech.voiceagent.ui.column
+import dev.kurotech.voiceagent.ui.dp
+import dev.kurotech.voiceagent.ui.font
+import dev.kurotech.voiceagent.ui.text
 
 /**
  * Onboarding pilihan awal dan layar Pengaturan (mode `settings`). FR-ONB-01 sampai 03:
@@ -39,63 +45,53 @@ class OnboardingActivity : Activity() {
         settings = AgentSettings(SharedPrefsStore(this))
         val settingsMode = intent.getBooleanExtra(EXTRA_SETTINGS_MODE, false)
 
-        fun text(t: String, size: Float = 15f, bold: Boolean = false) = TextView(this).apply {
-            text = t; textSize = size; setPadding(0, 16, 0, 8)
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        val root = column().apply { setPadding(dp(20), dp(28), dp(20), dp(28)) }
+        root.add(text(if (settingsMode) "Pengaturan" else "Sebelum mulai", 28f, Weight.EXTRABOLD, Palette.INK))
+        root.add(text("Noters mencatat janji dari pesan dan email, mengingatkan tepat waktu, dan meminta persetujuanmu sebelum melakukan apa pun. Semua pilihan bisa diubah kapan saja.", 14f, color = Palette.MUTED), top = 6)
+
+        fun toggle(title: String, about: String, on: Boolean): Switch {
+            val box = card(Palette.SURFACE, Palette.LINE)
+            val sw = Switch(this).apply { text = title; isChecked = on; typeface = font(Weight.SEMIBOLD); textSize = 16f; setTextColor(Palette.INK) }
+            box.add(sw)
+            box.add(text(about, 13f, color = Palette.MUTED), top = 6)
+            root.add(box, top = 14)
+            return sw
         }
+        val voice = toggle("Pakai suara", "Bila dimatikan, semua tetap bisa lewat layar dan izin mikrofon tidak diminta.", settings.voiceEnabled)
+        val reply = toggle("Boleh menyusun balasan", "Setiap balasan tetap harus kamu setujui dua kali, dan penerimanya dicek ulang.", settings.replyDraftingEnabled)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 48, 40, 48) }
-        root.addView(text(if (settingsMode) "Pengaturan" else "Selamat datang", 22f, true))
-        root.addView(text(
-            "Asisten ini menangkap janji dan tugas dari pesan dan email Anda, mengingatkan tepat waktu, " +
-                "dan meminta persetujuan sebelum mengirim apa pun. Pilihan di bawah dapat diubah kapan saja di Pengaturan."))
-
-        root.addView(text("Suara", 17f, true))
-        val voice = Switch(this).apply { text = "Pakai suara (bicara dengan asisten)"; isChecked = settings.voiceEnabled }
-        root.addView(voice)
-        root.addView(text("Jika dimatikan, semua fitur tetap bisa dipakai lewat tombol dan layar, dan izin mikrofon tidak diminta."))
-
-        root.addView(text("Balasan atas nama Anda", 17f, true))
-        val reply = Switch(this).apply { text = "Izinkan asisten menyusun draf dan mengirim balasan"; isChecked = settings.replyDraftingEnabled }
-        root.addView(reply)
-        root.addView(text("Setiap balasan tetap harus Anda setujui dua kali, dan penerimanya diperiksa ulang terhadap pesan asal."))
-
-        root.addView(text("Aplikasi yang boleh dibaca notifikasinya", 17f, true))
-        root.addView(text("Notifikasi dari aplikasi yang tidak dipilih tidak dibaca sama sekali. Data pribadi disamarkan di HP ini sebelum dikirim ke server."))
+        val apps = card(Palette.SURFACE, Palette.LINE)
+        apps.add(text("Notifikasi yang boleh dibaca", 16f, Weight.SEMIBOLD, Palette.INK))
+        apps.add(text("Aplikasi yang tidak dipilih tidak dibaca sama sekali. Data pribadi disamarkan di HP sebelum dikirim.", 13f, color = Palette.MUTED), top = 4)
         val allowed = settings.allowlist
         val boxes = mutableListOf<Pair<String, CheckBox>>()
         for ((pkg, label) in knownApps) {
             if (!isInstalled(pkg)) continue
-            val cb = CheckBox(this).apply { text = label; isChecked = allowed.isAllowed(pkg) }
+            val cb = CheckBox(this).apply { text = label; isChecked = allowed.isAllowed(pkg); typeface = font(Weight.REGULAR) }
             boxes += pkg to cb
-            root.addView(cb)
+            apps.add(cb, top = 4)
         }
-        if (boxes.isEmpty()) root.addView(text("Belum ada aplikasi yang dikenali terpasang."))
+        if (boxes.isEmpty()) apps.add(text("Belum ada aplikasi chat atau email yang dikenali di HP ini.", 13f, color = Palette.MUTED), top = 8)
+        root.add(apps, top = 14)
 
-        root.addView(Button(this).apply {
-            text = if (settingsMode) "Simpan" else "Mulai"
-            setOnClickListener {
-                settings.voiceEnabled = voice.isChecked
-                settings.replyDraftingEnabled = reply.isChecked
-                var list = AppAllowlist.empty()
-                for ((pkg, cb) in boxes) if (cb.isChecked) list = list.with(pkg)
-                settings.allowlist = list
-                settings.onboardingDone = true
-                syncServer()
-                // Izin hanya diminta bila relevan dengan pilihan (FR-ONB-02, FR-ONB-03)
-                if (settings.needsMicrophonePermission() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
-                }
-                if (list.size() > 0) startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                if (!settingsMode) startActivity(Intent(this@OnboardingActivity, MainActivity::class.java))
-                finish()
+        root.add(button(if (settingsMode) "Simpan" else "Mulai") {
+            settings.voiceEnabled = voice.isChecked
+            settings.replyDraftingEnabled = reply.isChecked
+            var list = AppAllowlist.empty()
+            for ((pkg, cb) in boxes) if (cb.isChecked) list = list.with(pkg)
+            settings.allowlist = list
+            settings.onboardingDone = true
+            syncServer()
+            // Izin hanya diminta bila relevan dengan pilihan (FR-ONB-02, FR-ONB-03)
+            if (settings.needsMicrophonePermission() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
             }
-        })
+            if (list.size() > 0) startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            if (!settingsMode) startActivity(Intent(this, HomeActivity::class.java))
+            finish()
+        }, top = 22)
 
-        setContentView(ScrollView(this).apply {
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            addView(root)
-        })
+        setContentView(ScrollView(this).apply { addView(root, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) })
     }
 
     /** Bila sudah masuk, saklar ikut diterapkan di server; kegagalan diberitahukan, tidak disembunyikan. */
