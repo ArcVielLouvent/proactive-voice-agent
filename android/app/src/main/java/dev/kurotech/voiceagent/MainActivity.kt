@@ -19,28 +19,14 @@ import android.widget.TextView
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!AgentSettings(SharedPrefsStore(this)).onboardingDone) {
-            startActivity(Intent(this, OnboardingActivity::class.java))
-            finish()
-            return
-        }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
         root.addView(TextView(this).apply {
-            text = "Noters"
-            textSize = 28f
+            text = "Alat uji perangkat"
+            textSize = 22f
         })
         fun add(label: String, onClick: () -> Unit) =
             root.addView(Button(this).apply { text = label; setOnClickListener { onClick() } })
 
-        add("Buku Komitmen") { startActivity(Intent(this, CommitmentsActivity::class.java)) }
-        add("Pengaturan (suara, balasan, aplikasi notifikasi)") {
-            startActivity(Intent(this, OnboardingActivity::class.java).putExtra(OnboardingActivity.EXTRA_SETTINGS_MODE, true))
-        }
-        // alat uji perangkat disembunyikan dari pengguna biasa; layar Beranda menggantikan layar ini
-        val first = root.childCount
-        add("Alat uji perangkat") {
-            for (i in first + 1 until root.childCount) root.getChildAt(i).visibility = android.view.View.VISIBLE
-        }
         add("Minta izin mikrofon dan notifikasi") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1)
         }
@@ -60,7 +46,6 @@ class MainActivity : Activity() {
         add("B: pilih asisten default") {
             startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
         }
-        for (i in first + 1 until root.childCount) root.getChildAt(i).visibility = android.view.View.GONE
         setContentView(root)
     }
 

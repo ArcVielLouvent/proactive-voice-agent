@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#14213D</color>
+    <color name="pen">#2F5BEA</color>
+    <color name="stabilo">#FFD23F</color>
+    <color name="paper">#F5F7FB</color>
+    <style name="Theme.Noters" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/pen</item>
+        <item name="android:colorPrimary">@color/ink</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:fontFamily">@font/pjs_regular</item>
+    </style>
+</resources>
