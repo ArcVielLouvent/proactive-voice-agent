@@ -151,7 +151,7 @@ class ApiClientTest {
     @Test fun overviewParsesCapacityAndAgenda() {
         reply = 200 to """{"spoken":"Halo","events":[{"title":"Rapat","time":"09.00","isHost":true}],"conflicts":[],"capacity":{"capacity":500,"load":120,"ring":"green"}}"""
         val o = client().overview()
-        assertEquals(500, o.capacityMinutes); assertEquals(120, o.loadMinutes); assertEquals("Rapat", o.events[0].title)
+        assertEquals(500, o.capacityMinutes); assertEquals(120, o.loadMinutes); assertEquals("Rapat", o.events[0].title); assertEquals(false, o.holiday)
     }
 
     @Test fun unreachableServerThrows() {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ExtractionResult, parseModelJson } from "../src/core/extract.js";
+import { ExtractionResult, parseModelJson, dropPastDue, buildExtractionPrompt } from "../src/core/extract.js";
 
 describe("jawaban model yang sedikit menyimpang tetap terbaca", () => {
   it("null dibuang, waktu tanpa zona dianggap WIB, angka berbentuk teks diterima", () => {
@@ -18,5 +18,16 @@ describe("jawaban model yang sedikit menyimpang tetap terbaca", () => {
   it("label model pengguna/pengirim dipetakan ke saya/mereka", () => {
     const r = ExtractionResult.parse([{ title: "a", direction: "Pengguna" }, { title: "b", direction: "pengirim" }]);
     expect(r.commitments.map((c) => c.direction)).toEqual(["saya", "mereka"]);
+  });
+  it("tenggat yang sudah lewat dibuang; hari ini dan ke depan dipertahankan", () => {
+    const now = new Date("2026-12-26T12:00:00+07:00");
+    const r = dropPastDue({ commitments: [
+      { title: "lewat", direction: "saya", confidence: 1, dueIso: "2026-12-23T02:00:00.000Z" },
+      { title: "besok", direction: "saya", confidence: 1, dueIso: "2026-12-27T02:00:00.000Z" },
+    ] }, now);
+    expect(r.commitments.map((c) => c.dueIso)).toEqual([undefined, "2026-12-27T02:00:00.000Z"]);
+  });
+  it("prompt memuat tanggal untuk nama hari", () => {
+    expect(buildExtractionPrompt("x", new Date("2026-12-26T12:00:00+07:00"))).toContain("Jumat 2027-01-01");
   });
 });

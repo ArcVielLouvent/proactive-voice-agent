@@ -31,7 +31,7 @@ export function buildBriefing(now: Date, events: CalEvent[], tasks: PlanTask[], 
   parts.push(today.length === 0 ? "Tidak ada acara tersisa hari ini." : `Ada ${today.length} acara: ${today.slice(0, 3).map((e) => `${e.title} pukul ${clock(e.start, off)} ${tzLabel(s.timezone)}`).join(", ")}${today.length > 3 ? `, dan ${today.length - 3} lainnya` : ""}.`);
   if (conflicts.length) parts.push(`Perhatian, ada jadwal bentrok: ${conflicts[0]}.`);
   if (dueTasks.length) parts.push(`${dueTasks.length} tugas jatuh tempo: ${dueTasks.slice(0, 3).join(", ")}${dueTasks.length > 3 ? ", dan lainnya" : ""}.`);
-  if (dueTasks.length && !h) parts.push(`Waktu hari ini ${RING[capacity.ring]}.`);
+  if (dueTasks.length && !h) parts.push(capacity.capacity === 0 ? "Jam aktif hari ini sudah lewat." : `Waktu hari ini ${RING[capacity.ring]}.`);
   if (extra.held?.length) parts.push(`Pengingat yang saya tahan: ${extra.held.slice(0, 3).join(", ")}.`);
   if (extra.emailSpoken) parts.push(extra.emailSpoken);
 

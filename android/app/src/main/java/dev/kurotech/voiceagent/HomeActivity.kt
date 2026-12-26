@@ -278,7 +278,11 @@ class HomeActivity : Activity() {
             overview = it
             note(Who.AGENT, it.spoken)
             render()
-            AlertDialog.Builder(this).setTitle("Ringkasan hari ini").setMessage(it.spoken).setPositiveButton("Tutup", null).show()
+            val (dialog, sheet) = bottomSheet()
+            sheet.add(text("Ringkasan hari ini", 21f, Weight.EXTRABOLD, Palette.INK))
+            sheet.add(text(it.spoken, 15f), top = 10)
+            sheet.add(button("Tutup", Kind.SECONDARY) { dialog.dismiss() }, top = 20)
+            show(dialog, sheet)
         }
     }
 
@@ -322,11 +326,7 @@ class HomeActivity : Activity() {
     /** Lembar persetujuan dari bawah: isi read-back berasal dari server, bukan dari model. */
     private fun showApproval(r: ServerMsg.ApprovalRequest) {
         val final = r.readback.startsWith("Konfirmasi akhir")
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val sheet = column(22).apply {
-            background = shape(Palette.SURFACE, 26)
-        }
+        val (dialog, sheet) = bottomSheet()
         if (r.tier == "R3") {
             sheet.add(text("Menyangkut orang lain: perlu dua konfirmasi", 12f, Weight.SEMIBOLD, Palette.INK).apply {
                 background = shape(Palette.STABILO, 8)
@@ -340,8 +340,18 @@ class HomeActivity : Activity() {
             bg({ api().decideAction(r.actionId, "popup", decision) }) { handle(it); refresh() }
         }
         sheet.add(actions(choose("Tolak", Kind.SECONDARY, "reject"), choose(if (final) "Setujui dan jalankan" else "Setujui", Kind.PRIMARY, "approve")), top = 20)
-        dialog.setContentView(sheet)
         dialog.setCancelable(false)
+        show(dialog, sheet)
+    }
+
+    private fun bottomSheet(): Pair<Dialog, LinearLayout> {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        return dialog to column(22).apply { background = shape(Palette.SURFACE, 26) }
+    }
+
+    private fun show(dialog: Dialog, sheet: View) {
+        dialog.setContentView(sheet)
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -473,10 +483,10 @@ class HomeActivity : Activity() {
         val load = o?.loadMinutes ?: 0
         val color = when (o?.ring) { "red" -> Palette.BAD; "yellow" -> Palette.STABILO; else -> Palette.GOOD }
         val fraction = if (capacity > 0) load.toFloat() / capacity else 0f
-        val center = when { o == null -> "…"; capacity == 0 -> "Libur"; else -> "${(fraction * 100).toInt().coerceAtMost(999)}%" }
+        val center = when { o == null -> "…"; capacity == 0 -> if (o.holiday) "Libur" else "Selesai"; else -> "${(fraction * 100).toInt().coerceAtMost(999)}%" }
         line.addView(CapacityRing(this, fraction, color, center))
         val words = column().apply { setPadding(dp(18), 0, 0, 0) }
-        words.add(text(when { o == null -> "Menghitung waktumu"; capacity == 0 -> "Tidak ada jam kerja"; o.ring == "red" -> "Sudah penuh"; o.ring == "yellow" -> "Mulai padat"; else -> "Masih longgar" }, 19f, Weight.EXTRABOLD, Palette.SURFACE))
+        words.add(text(when { o == null -> "Menghitung waktumu"; capacity == 0 -> if (o.holiday) "Hari libur" else "Jam aktif sudah lewat"; o.ring == "red" -> "Sudah penuh"; o.ring == "yellow" -> "Mulai padat"; else -> "Masih longgar" }, 19f, Weight.EXTRABOLD, Palette.SURFACE))
         if (o != null && capacity > 0) words.add(text("${minutes(load)} terisi dari ${minutes(capacity)} waktu yang tersisa", 13f, color = Palette.SURFACE), top = 4)
         line.add(words, width = 0, weight = 1f)
         card.add(line)
@@ -567,7 +577,7 @@ class HomeActivity : Activity() {
     }
 
     private fun buildComposer() {
-        val input = field("Contoh: jadwalkan rapat besok jam 10")
+        val input = field("Tulis perintah…")
         input.imeOptions = EditorInfo.IME_ACTION_SEND
         fun submit() {
             val command = input.text.toString().trim()
