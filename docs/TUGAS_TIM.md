@@ -1,39 +1,41 @@
-# Tugas untuk tim (dibuat 23 Des 2026, batas lomba 6 Jan 2027 pukul 23.59 WIB)
+# Noters: pembagian tugas tim
 
-Ambil satu tugas, tulis nama di kolom Pemegang, kerjakan di cabang sendiri, buka pull request. CI harus hijau. Kontrak server ada di `docs/API.md`. Jangan commit kunci, token, atau data orang asli. ID kebutuhan merujuk `docs/SRS_v1.7.pdf`.
+Diperbarui 28 Des 2026. **Batas unggah 6 Jan 2027 pukul 23.59 WIB; pendaftaran tim ditutup 4 Jan.** Server dan APK harus aktif sampai 19 Jan.
 
-## A. Android (butuh HP fisik)
+## Cara kerja
+1. `git checkout main && git pull`, lalu `git checkout -b <nama-tugas>`.
+2. Kerjakan, commit, `git push -u origin <nama-tugas>`, buka pull request ke `main`.
+3. Gabungkan hanya setelah CI hijau (tidak ada ruleset, jadi periksa sendiri).
+4. Jangan commit kunci, token, atau data orang asli. Kontrak server: `docs/API.md`. Kebutuhan: `docs/SRS_v1.8.pdf`.
 
-| ID | Tugas | Selesai bila | Target | Pemegang |
-|---|---|---|---|---|
-| A0 | Pasang APK dari halaman Releases, jalankan `docs/SPIKES.md` dan alur demo | Hasil tiap spike dan bug dicatat | 25 Des | |
-| A1 | Tombol login Google **sudah dibuat** (25 Des). Sisa: uji di HP dengan akun penguji (login, briefing, periksa email, putus) dan rapikan tampilan | Semua langkah berhasil di HP | 27 Des | |
-| A2 | Bubble melayang + cincin kapasitas dari `/briefing` → `capacity.ring` (FR-UI-01, FR-BAL-04) | Warna berubah sesuai data, ketuk membuka sesi | 29 Des | |
-| A3 | Sesi suara: STT, TTS, sela (barge-in), frasa penutup; kirim teks ke `/command` atau `/ws` (FR-VOICE-01 s.d. 05, 07) | "Jadwal hari ini apa?" dijawab suara; menyela menghentikan suara | 31 Des | |
-| A4 | Kartu persetujuan untuk jawaban `/command` (pakai pola di `CommitmentsActivity`) | R2 satu ketukan, R3 dua ketukan | 31 Des | |
-| A5 | Terima FCM, daftarkan lewat `/devices`, tampilkan notifikasi dan sesi yang dimulai agen (FR-PRO-04, FR-VOICE-08) | Pengingat rapat muncul dengan aplikasi tertutup | 1 Jan | |
-| A6 | Layar Beranda, Tugas, Daily Briefing (`/tasks`, `/briefing`, `/plan`) | Tampil data demo | 1 Jan | |
-| A7 | Antrean offline untuk tangkapan dan persetujuan (UC-36); share sheet (FR-CAP-05). Prioritas rendah | Tidak ada duplikat setelah online | 2 Jan | |
+## Android
+| Tugas | Kebutuhan | Catatan |
+|---|---|---|
+| Bubble melayang dan cincin kapasitas | FR-UI-01, FR-BAL-04 | Cincin sudah ada: `ui/CapacityRing.kt` |
+| Suara: ucapan ke teks, teks ke suara, sela | FR-VOICE-01 s.d. 08 | Kirim teks ke `/command` |
+| Kartu persetujuan | FR-APPR-06, FR-UI-02 | Lembar dasar ada di `HomeActivity.showApproval`; tambah konfirmasi suara |
+| Menerima notifikasi | FR-PRO-04, 11, 12 | FCM; daftarkan lewat `/devices`. Server pengirim sudah ada |
+| Layar Beranda | FR-UI | Versi dasar sudah ada; sempurnakan, uji di HP |
 
-## B. Backend (bisa dikerjakan tanpa HP)
+## Backend
+| Tugas | Kebutuhan |
+|---|---|
+| Waktu salat sebagai waktu terlindung | FR-LOC-03, FR-PROT |
+| Tagih janji pihak lain | FR-FUP-01, 02 |
+| Lanjutkan laporan yang terpotong (lewat HTTPS; server online tanpa WebSocket) | FR-VOICE-10, 11 |
+| Daftar VIP | FR-PRO-13 |
 
-| ID | Tugas | Selesai bila | Target | Pemegang |
-|---|---|---|---|---|
-| B1 | Waktu salat (FR-LOC-03) sebagai blok terlindung di `core/planner.ts`; saklar di pengaturan | Uji dibandingkan jadwal Kemenag untuk 3 kota, selisih paling besar 2 menit | 30 Des | |
-| B2 | Tagih janji pihak lain (FR-FUP-01, 02): daftar lewat tenggat, draf pengingat, kirim lewat `ActionService` | Uji: tidak ada kirim tanpa persetujuan R3 | 31 Des | |
-| B3 | Lanjutan laporan terpotong di `/ws` (FR-VOICE-10, 11) memakai `core/contextStack.ts` | Uji e2e sela lalu lanjut | 30 Des | |
-| B4 | Daftar VIP (FR-PRO-13) dan digest email proaktif di Worker | Uji dengan Gmail tiruan | 2 Jan | |
+## Produk
+| Tugas | Catatan |
+|---|---|
+| Desain | Dasar: biru tinta, biru pena, kuning stabilo, Plus Jakarta Sans (`ui/Ui.kt`) |
+| Proposal | Draf Word dipegang Armand (tidak disimpan di repositori publik) |
+| Poster 4:5 dengan QR ke pratinjau | Nama berkas `SoftDev_NamaTim_NamaKetua_Poster` |
+| Video 90 s.d. 180 detik, satu kali rekam | Contoh otomatis: Actions → `demo-video`; hasil di rilis `video-uji` |
+| Surat Orisinalitas | Pakai template panitia; pemakaian AI wajib dideklarasikan apa adanya |
 
-## C. Produk, desain, dokumen
+## Armand
+Server, database, deployment, kredensial (Cloudflare, Neon, Google), dan uji server (Actions → `smoke`, `eval`).
 
-| ID | Tugas | Selesai bila | Target | Pemegang |
-|---|---|---|---|---|
-| C1 | Desain UI (bubble, kartu persetujuan, Beranda) dan nama produk | Figma disetujui tim | 27 Des | |
-| C2 | Wawancara 4 responden yang bersedia; cek klaim pembeda terhadap pesaing | Ringkasan temuan | 29 Des | |
-| C3 | Proposal final: sampul resmi, nama tim, tangkapan layar, angka status terbaru, PDF | Sesuai ketentuan panitia | 3 Jan | |
-| C4 | Poster | PDF siap unggah | 3 Jan | |
-| C5 | Naskah dan video demo 90 detik sampai 3 menit | Video final | 4 Jan | |
-| C6 | Surat Pernyataan Orisinalitas (cantumkan pemakaian alat AI), README kredensial demo | Ditandatangani | 4 Jan | |
-
-## Hanya Armand
-Kredensial Google (SHA-1 kunci APK: `09:F2:83:4C:07:D5:0F:C7:51:40:5D:FF:19:95:52:B6:7B:66:BD:E1`), secret API model (Groq/Gemini/OpenRouter) di dashboard Cloudflare, berkas `google-services.json` Firebase, pengumpulan.
+## Belum ada pemegang (ambil atau coret)
+Balas chat lewat notifikasi (FR-SEND-02, Must), konteks komitmen dan saldo per konteks (FR-CTX-01, FR-BAL-06, Must), ubah dan hapus tugas lewat suara (FR-TASK-01, Must), antrean offline, share sheet.

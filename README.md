@@ -2,7 +2,7 @@
 
 Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, dan menindaklanjuti komitmen pengguna, dengan persetujuan lisan sebelum setiap aksi yang mengubah sesuatu. Entri Tech League 2026 GDGoC IPB, cabang Software Development. Nama aplikasi: Noters (nama repositori adalah nama teknis).
 
-> **Status (25 Des 2026): server online, APK pratinjau tersedia.** Server: https://proactive-voice-agent.armandalfarizy84.workers.dev (Cloudflare Workers + Neon). APK: [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases). Model AI asli (Groq, dengan cadangan Gemini dan OpenRouter) dan masuk dengan Google sudah terpasang; login Google belum diuji dengan akun asli. Belum ada: suara, bubble, notifikasi ke HP, dan layar Beranda. Aplikasi belum diuji di HP fisik. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
+> **Status (28 Des 2026): server online, APK pratinjau tersedia.** Server: https://proactive-voice-agent.armandalfarizy84.workers.dev (Cloudflare Workers + Neon). APK: [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases). Model AI asli (Groq, dengan cadangan Gemini dan OpenRouter) dan masuk dengan Google sudah terpasang; login Google belum diuji dengan akun asli. Aplikasi sudah berdesain lengkap (Beranda, Buku janji, Tanya, Atur). Belum ada: suara, bubble, dan notifikasi ke HP. Aplikasi belum diuji di HP fisik. Pembagian kerja: [docs/TUGAS_TIM.md](docs/TUGAS_TIM.md); kontrak API: [docs/API.md](docs/API.md).
 
 ### Pasang di Android (8.0 ke atas)
 1. Unduh berkas APK dari [Releases](https://github.com/ArcVielLouvent/proactive-voice-agent/releases) lalu buka; izinkan pemasangan dari sumber tersebut.
@@ -11,7 +11,7 @@ Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, d
 
 ## 1. Project header
 
-Spesifikasi lengkap: [docs/SRS_v1.7.pdf](docs/SRS_v1.7.pdf) (SRS-GDGoC-001 v1.7, format IEEE 830 dan ISO/IEC/IEEE 29148).
+Spesifikasi lengkap: [docs/SRS_v1.8.pdf](docs/SRS_v1.8.pdf) (SRS-GDGoC-001 v1.7, format IEEE 830 dan ISO/IEC/IEEE 29148).
 
 ## 2. Key features
 
