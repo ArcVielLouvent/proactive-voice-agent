@@ -36,7 +36,7 @@ def size():
 
 def nodes():
     for _ in range(4):
-        adb("shell", "uiautomator", "dump", "/sdcard/u.xml", check=False)
+        adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/u.xml", check=False)
         raw = adb("exec-out", "cat", "/sdcard/u.xml", check=False)
         try:
             found = [n.attrib for n in ET.fromstring(raw).iter("node")]
@@ -116,6 +116,7 @@ def hide_keyboard():
 
 def type_command(text):
     """Emulator lambat bisa menjatuhkan huruf: ketik per kata, periksa isinya, ulangi bila berbeda."""
+    time.sleep(1.5)
     for attempt in range(3):
         for i, word in enumerate(text.split(" ")):
             if i:
@@ -192,11 +193,6 @@ def flow():
     press("Setujui dan jalankan", scroll=False)
     time.sleep(2)
 
-    press("Janji", scroll=False)
-    say("Buku janji dua arah: yang Anda janjikan dan yang dijanjikan kepada Anda.")
-    time.sleep(2)
-    shot("08-buku-janji")
-
     press("Beranda", scroll=False)
     top()
     say("Ringkasan hari ini: acara, bentrok, tugas jatuh tempo, dan hari libur Indonesia.")
@@ -206,12 +202,14 @@ def flow():
     shot("09-ringkasan")
     press("Tutup", scroll=False)
     top()
+    press("Janji", scroll=False)
+    say("Buku janji dua arah: yang Anda janjikan dan yang dijanjikan kepada Anda.")
+    time.sleep(1.5)
+    shot("08-buku-janji")
+
     say("Semua aksi tercatat. Tidak ada yang dijalankan tanpa persetujuan pengguna.")
     time.sleep(2)
     while time.time() - start < 100:  # panduan lomba: minimal 90 detik
-        swipe(True)
-        time.sleep(3)
-        swipe(False)
         time.sleep(3)
 
 
@@ -235,6 +233,9 @@ except Exception as e:  # tetap simpan rekaman untuk diperiksa
     (OUT / "99-gagal.xml").write_bytes(adb("exec-out", "cat", "/sdcard/u.xml", check=False))
 finally:
     note("selesai")
+    if not error and time.time() - start > 176:
+        error = "rekaman melebihi batas 180 detik: ujungnya terpotong"
+        note(f"GAGAL: {error}")
     adb("shell", "pkill", "-INT", "screenrecord", check=False)
     rec.wait(timeout=30)
     time.sleep(3)
