@@ -93,6 +93,31 @@ export function dropPastDue(result: ExtractionResult, now: Date): ExtractionResu
   return { commitments: result.commitments.map(({ dueIso, ...c }) => (dueIso && Date.parse(dueIso) >= limit ? { ...c, dueIso } : c)) };
 }
 
+/**
+ * Model kadang salah menghitung tanggal dari nama hari. Bila pesan menyebut tepat SATU nama hari dan tenggat
+ * jatuh pada hari lain, geser ke tanggal terdekat (mulai hari ini, WIB) dengan hari itu; jamnya dipertahankan.
+ */
+export function alignWeekday(result: ExtractionResult, maskedText: string, now: Date): ExtractionResult {
+  const days: Record<string, number> = { minggu: 0, ahad: 0, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, "jum'at": 5, sabtu: 6 };
+  // "minggu depan/ini" berarti pekan, bukan hari Minggu
+  const text = maskedText.toLowerCase().replace(/minggu\s+(depan|ini|lalu)|(per|se|satu|dua|tiap|setiap)\s*minggu/g, " ");
+  const found = [...new Set((text.match(/\b(minggu|ahad|senin|selasa|rabu|kamis|jumat|jum'at|sabtu)\b/g) ?? []).map((d) => days[d]!))];
+  if (found.length !== 1) return result;
+  const WIB = 7 * 3_600_000;
+  const day = 86_400_000;
+  const today = Math.floor((now.getTime() + WIB) / day);
+  return {
+    commitments: result.commitments.map((c) => {
+      if (!c.dueIso) return c;
+      const local = Date.parse(c.dueIso) + WIB;
+      // 1970-01-01 adalah Kamis (4)
+      if ((Math.floor(local / day) + 4) % 7 === found[0]) return c;
+      const target = today + ((found[0]! - ((today + 4) % 7) + 7) % 7);
+      return { ...c, dueIso: new Date(target * day + (local % day) - WIB).toISOString() };
+    }),
+  };
+}
+
 export async function extractCommitments(router: ModelRouter, maskedText: string, now: Date): Promise<ExtractionOutcome> {
   const req = { system: EXTRACTION_SYSTEM, prompt: buildExtractionPrompt(maskedText, now), expectJson: true };
   const first = await router.route("U", req);
@@ -106,15 +131,15 @@ export async function extractCommitments(router: ModelRouter, maskedText: string
       console.warn(`skema ekstraksi ditolak (${second.modelId}): ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}:${i.code}`).join(", ")}`);
       throw new Error("Ekstraksi gagal: keluaran model tidak sesuai skema");
     }
-    return { result: dropPastDue(parsed.data, now), modelId: second.modelId, escalated: true };
+    return { result: alignWeekday(dropPastDue(parsed.data, now), maskedText, now), modelId: second.modelId, escalated: true };
   }
   const minConf = Math.min(1, ...parsed.data.commitments.map((c) => c.confidence));
   if (parsed.data.commitments.length > 0 && shouldEscalate(minConf, false)) {
     const second = await router.route("P", req);
     const again = ExtractionResult.safeParse(parseModelJson(second.text));
-    if (again.success) return { result: dropPastDue(again.data, now), modelId: second.modelId, escalated: true };
+    if (again.success) return { result: alignWeekday(dropPastDue(again.data, now), maskedText, now), modelId: second.modelId, escalated: true };
   }
-  return { result: dropPastDue(parsed.data, now), modelId: first.modelId, escalated: false };
+  return { result: alignWeekday(dropPastDue(parsed.data, now), maskedText, now), modelId: first.modelId, escalated: false };
 }
 
 export const ESCALATION_CONFIDENCE = PARAMS.escalationConfidence;
