@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ExtractionResult, parseModelJson, dropPastDue, buildExtractionPrompt } from "../src/core/extract.js";
+import { ExtractionResult, parseModelJson, dropPastDue, buildExtractionPrompt, alignWeekday } from "../src/core/extract.js";
 
 describe("jawaban model yang sedikit menyimpang tetap terbaca", () => {
   it("null dibuang, waktu tanpa zona dianggap WIB, angka berbentuk teks diterima", () => {
@@ -29,5 +29,13 @@ describe("jawaban model yang sedikit menyimpang tetap terbaca", () => {
   });
   it("prompt memuat tanggal untuk nama hari", () => {
     expect(buildExtractionPrompt("x", new Date("2026-12-26T12:00:00+07:00"))).toContain("Jumat 2027-01-01");
+  });
+  it("tenggat disesuaikan dengan nama hari di pesan", () => {
+    const now = new Date("2026-12-27T04:30:00+07:00"); // Minggu
+    const due = (text: string, dueIso: string) => alignWeekday({ commitments: [{ title: "x", direction: "saya", confidence: 1, dueIso }] }, text, now).commitments[0]!.dueIso;
+    expect(due("sudah di meja saya Jumat pagi", "2026-12-31T02:00:00.000Z")).toBe("2027-01-01T02:00:00.000Z");
+    expect(due("Jumat pagi ya", "2027-01-08T02:00:00.000Z")).toBe("2027-01-08T02:00:00.000Z"); // hari sudah cocok
+    expect(due("minggu depan dikirim", "2026-12-31T02:00:00.000Z")).toBe("2026-12-31T02:00:00.000Z"); // pekan, bukan hari
+    expect(due("Senin atau Rabu", "2026-12-31T02:00:00.000Z")).toBe("2026-12-31T02:00:00.000Z"); // ambigu
   });
 });
