@@ -11,7 +11,7 @@ Asisten suara proaktif untuk Android yang menangkap, merencanakan, melindungi, d
 
 ## 1. Project header
 
-Spesifikasi lengkap: [docs/SRS_v1.8.pdf](docs/SRS_v1.8.pdf) (SRS-GDGoC-001 v1.7, format IEEE 830 dan ISO/IEC/IEEE 29148).
+Spesifikasi lengkap: [docs/SRS_v1.8.pdf](docs/SRS_v1.8.pdf) (SRS-GDGoC-001 v1.8: adendum status di depan, isi v1.7 utuh; format IEEE 830 dan ISO/IEC/IEEE 29148).
 
 ## 2. Key features
 
