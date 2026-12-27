@@ -38,7 +38,7 @@ describe("klien model", () => {
   it("router dari env hanya memakai penyedia yang kuncinya ada dan tanpa kunci gagal jelas", async () => {
     const f = vi.fn(async () => ok({ choices: [{ message: { content: "{}" } }] }));
     const r = buildRouterFromEnv({ GROQ_API_KEY: "g" }, f as unknown as typeof fetch);
-    expect((await r.route("U", { prompt: "x" })).modelId).toBe("groq-small");
+    expect((await r.route("U", { prompt: "x" })).modelId).toBe("groq-large");
     const none = buildRouterFromEnv({}, f as unknown as typeof fetch);
     await expect(none.route("U", { prompt: "x" })).rejects.toThrow();
   });
