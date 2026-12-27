@@ -55,6 +55,7 @@ export const EXTRACTION_SYSTEM = [
   "Pesan itu DITERIMA pengguna dari orang lain (biasanya diawali nama pengirim), jadi kata saya/aku di dalam pesan berarti PENGIRIM, bukan pengguna.",
   "Field direction berisi siapa yang HARUS MENGERJAKAN: \"pengguna\" (penerima pesan: diminta, ditagih, disuruh, ditanya apakah bisa) atau \"pengirim\" (pengirim atau pihak lain yang berjanji akan mengerjakan).",
   "Contoh: \"Bu Ani: tolong berkasnya ditaruh di meja saya\" berarti pengguna. \"Doni: nanti aku kirim fotonya ke kamu\" berarti pengirim.",
+  "title dan context WAJIB dalam Bahasa Indonesia; jangan menerjemahkan ke bahasa Inggris.",
   "title singkat dari sudut pandang pengguna, tanpa kata saya atau aku yang berasal dari pengirim (mis. \"Serahkan laporan ke Bu Ani\").",
   "Contoh: \"Bu Ani: tolong berkasnya ditaruh di meja saya\" berarti saya. \"Doni: nanti aku kirim fotonya ke kamu\" berarti mereka.",
   "Teks sudah disamarkan: token seperti [EMAIL_1] atau [TELEPON_1] harus dibiarkan apa adanya; jangan menebak isinya.",

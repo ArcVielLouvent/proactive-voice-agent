@@ -114,6 +114,24 @@ def hide_keyboard():
         time.sleep(0.6)
 
 
+def type_command(text):
+    """Emulator lambat bisa menjatuhkan huruf: ketik per kata, periksa isinya, ulangi bila berbeda."""
+    for attempt in range(3):
+        for i, word in enumerate(text.split(" ")):
+            if i:
+                adb("shell", "input", "keyevent", "62")
+            adb("shell", "input", "text", word)
+            time.sleep(0.15)
+        time.sleep(0.8)
+        typed = [n.get("text", "") for n in nodes() if n.get("class", "").endswith("EditText")]
+        if text in typed:
+            return
+        note(f"ketikan tidak utuh ({typed}), diulang")
+        adb("shell", "input", "keyevent", "123")
+        adb("shell", "input", "keyevent", *["67"] * (len(text) + 10))
+    raise RuntimeError("perintah tidak bisa diketik utuh")
+
+
 def flow():
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1", check=False)
     say("Noters: agen AI pribadi yang menjaga janji Anda. Layar awal menjelaskan data apa yang dipakai.")
@@ -144,7 +162,7 @@ def flow():
     press("Tanya", scroll=False)
     say("Perintah bebas berbahasa Indonesia. Model memilih alat; waktu dan data dihitung oleh kode.")
     tap(find("Tulis perintah", exact=False, scroll=False))
-    adb("shell", "input", "text", "besok%sjam%s10%sjadwalkan%srapat%sevaluasi%sselama%ssatu%sjam")
+    type_command("besok jam 10 jadwalkan rapat evaluasi selama satu jam")
     time.sleep(2)
     hide_keyboard()
     press("Kirim", scroll=False)
@@ -201,6 +219,7 @@ adb("wait-for-device")
 adb("install", "-r", "-g", APK)
 size_ = size()
 adb("shell", "settings", "put", "system", "show_touches", "1", check=False)
+adb("shell", "settings", "put", "secure", "spell_checker_enabled", "0", check=False)
 adb("shell", "input", "keyevent", "3", check=False)
 time.sleep(5)
 rec = subprocess.Popen(["adb", "shell", "screenrecord", "--size", "720x1560", "--bit-rate", "6000000", "--time-limit", "180", "/sdcard/demo.mp4"])
