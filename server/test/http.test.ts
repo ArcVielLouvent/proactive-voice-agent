@@ -13,7 +13,7 @@ describe("fetch di Workers", () => {
       return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] })));
     });
     const { router } = createServices({ GROQ_API_KEY: "kunci-uji" });
-    expect(await router.route("U", { prompt: "x", expectJson: true })).toMatchObject({ modelId: "groq-small" });
+    expect(await router.route("U", { prompt: "x", expectJson: true })).toMatchObject({ modelId: "groq-large" });
     expect(urls[0]).toContain("api.groq.com");
   });
 });

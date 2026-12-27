@@ -92,7 +92,8 @@ export function buildRouterFromEnv(env: Env, fetchFn: FetchFn = httpFetch, now?:
     : null;
   const list = (...c: (LlmClient | null | undefined)[]) => c.filter((x): x is LlmClient => !!x);
   const chains: Record<TaskClass, LlmClient[]> = {
-    U: list(groq?.small, gemini, openrouter, demoFallback),
+    // model besar didahulukan: pada uji arah janji model kecil tidak konsisten; yang kecil menjadi cadangan kuota
+    U: list(groq?.large, groq?.small, gemini, openrouter, demoFallback),
     P: list(groq?.large, gemini, openrouter, demoFallback),
     B: list(gemini, groq?.large, openrouter, demoFallback),
     BG: list(openrouter, groq?.small, gemini, demoFallback),
