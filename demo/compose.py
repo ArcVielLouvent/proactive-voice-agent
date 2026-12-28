@@ -7,8 +7,16 @@ out = Path(sys.argv[1])
 captions = json.loads((out / "keterangan.json").read_text())
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+# Perekam Android tidak menulis bingkai baru saat layar diam, sehingga video berakhir pada perubahan layar terakhir.
+# Gambar terakhir ditahan sampai waktu selesai yang tercatat, agar lamanya sama dengan yang benar-benar terjadi.
+# Jam log mulai 1,5 detik sesudah rekaman, jadi semua waktu digeser sebesar itu.
+LAG = 1.5
+ended = float((out / "log.txt").read_text().strip().splitlines()[-1].split("s")[0]) + LAG
+raw = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out / "mentah.mp4")], capture_output=True, text=True).stdout)
+hold = max(0.0, min(ended, 179.0) - raw)
+captions = [[at + LAG if i else 0, text] for i, (at, text) in enumerate(captions)]
 chain = [
-    "[1:v]fps=30,scale=-2:1080[hp]",
+    f"[1:v]fps=30,tpad=stop_mode=clone:stop_duration={hold:.2f},scale=-2:1080[hp]",
     "[0:v][hp]overlay=140:0:shortest=1[bg]",
 ]
 last = "[bg]"
