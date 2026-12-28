@@ -204,11 +204,11 @@ def flow():
     top()
     press("Janji", scroll=False)
     say("Buku janji dua arah: yang Anda janjikan dan yang dijanjikan kepada Anda.")
-    time.sleep(1.5)
+    time.sleep(6)
     shot("08-buku-janji")
 
     say("Semua aksi tercatat. Tidak ada yang dijalankan tanpa persetujuan pengguna.")
-    time.sleep(2)
+    time.sleep(6)
     while time.time() - start < 100:  # panduan lomba: minimal 90 detik
         time.sleep(3)
 
