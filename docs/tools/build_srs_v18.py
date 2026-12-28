@@ -44,7 +44,7 @@ PARTIAL = {
     "FR-VOICE-03": "model mengenali penutup; suara belum ada", "FR-VOICE-05": "kotak teks ada; suara belum ada",
     "FR-VOICE-07": "server bertanya; suara belum ada", "FR-VOICE-12": "saklar ada; suara belum ada",
     "FR-APPR-04": "server menerima 'ragu'; jawaban lisan belum", "FR-APPR-05": "kedaluwarsa dicek saat diputuskan",
-    "FR-APPR-06": "dua ketukan; konfirmasi suara belum", "FR-APPR-07": "keputusan, kanal, waktu; transkrip belum",
+    "FR-APPR-06": "lembar persetujuan dua tahap; konfirmasi suara belum", "FR-BAL-04": "cincin di Beranda; bubble belum", "FR-APPR-07": "keputusan, kanal, waktu; transkrip belum",
     "FR-CAP-01": "notifikasi dan Gmail; dokumen dan notulen belum", "FR-CAP-06": "kirim ke server; belum diuji di HP",
     "FR-CAP-09": "daftar izin ada; belum diuji di HP", "FR-PRIV-03": "pola ada di kode", "FR-PRIV-04": "perlu dirangkum di dokumen",
     "FR-CTX-01": "komitmen punya konteks", "FR-CAL-01": "Google belum diuji akun asli", "FR-CAL-05": "Google belum diuji akun asli",
@@ -56,7 +56,7 @@ PARTIAL = {
     "FR-PRO-10": "cron 15 menit, hanya akun Google", "FR-PRO-11": "pengiriman menunggu FCM di HP",
     "FR-PRO-12": "pengiriman menunggu FCM di HP", "FR-PRO-13": "penting dan bintang Gmail; VIP belum",
     "FR-SEND-01": "Google belum diuji akun asli", "FR-OFF-02": "idempotensi server saja", "FR-BRIEF-01": "teks; suara belum",
-    "FR-ACC-01": "sambung dan putus; belum diuji akun asli", "FR-UI-02": "pop-up sederhana", "FR-UI-03": "layar pengaturan awal",
+    "FR-ACC-01": "sambung dan putus; belum diuji akun asli", "FR-UI-02": "lembar persetujuan sudah didesain; belum diuji di HP", "FR-UI-03": "tab Atur dan pengaturan awal",
     "FR-ONB-01": "belum diuji di HP", "FR-ONB-02": "belum diuji di HP", "FR-ONB-03": "belum diuji di HP",
     "NFR-RES-01": "sesuai rancangan, belum diukur", "NFR-AVL-01": "sudah online; wajib dijaga sampai 19 Jan",
     "NFR-PRV-03": "disebut di layar Google", "NFR-PRV-04": "token dihapus; hapus seluruh data belum", "NFR-USA-01": "hanya layar",
@@ -116,7 +116,7 @@ def table(rows, widths):
 
 story = [Spacer(1, 5 * cm), P("Spesifikasi Kebutuhan Perangkat Lunak", big), P("Noters", big), Spacer(1, 12),
          P("Asisten proaktif pengelola komitmen dan waktu untuk Android", mid), P("Tech League 2026 GDGoC IPB, cabang Software Development", mid),
-         Spacer(1, 2 * cm), P("SRS-GDGoC-001 versi 1.8, 25 Desember 2026<br/>Disusun oleh Armand Al-Farizy dan tim, dengan bantuan alat AI (Claude)<br/>"
+         Spacer(1, 2 * cm), P("SRS-GDGoC-001 versi 1.8, 28 Desember 2026<br/>Disusun oleh Armand Al-Farizy dan tim, dengan bantuan alat AI (Claude)<br/>"
                               "Bagian awal adalah adendum v1.8; sesudahnya isi v1.7 utuh. Bila berbeda, adendum yang berlaku.", mid), PageBreak()]
 
 story += [P("A. Perubahan sejak v1.7", h1)]
@@ -129,6 +129,7 @@ story += [table([
     ["Model", "Groq gpt-oss-20b dan gpt-oss-120b, cadangan Gemini 3.5 Flash-Lite dan OpenRouter free; model demo berlabel bila semua gagal. Menggantikan nama model di v1.7."],
     ["Autentikasi", "Token JWT (demo 12 jam, Google 1 jam). Masuk Google memakai serverAuthCode; refresh token dienkripsi di server. Selama status Testing, izin penguji berlaku 7 hari."],
     ["Jejak agen", "Aplikasi menampilkan alat yang dipilih model dan hasil eksekusinya."],
+    ["Antarmuka", "Empat tab (Beranda, Janji, Tanya, Atur) dan lembar persetujuan; kuning stabilo hanya untuk yang menunggu persetujuan."],
     ["Kerja tim", "Tiap orang bekerja di cabang sendiri lalu membuka pull request ke main."],
 ], [3.5 * cm, 13 * cm])]
 story += [P("B. Ringkasan status", h2), P(f"Dari {len(reqs)} kebutuhan: <b>{count['Selesai']} selesai</b>, <b>{count['Sebagian']} sebagian</b>, <b>{count['Belum']} belum</b>. "
