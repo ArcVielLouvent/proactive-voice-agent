@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { applyDecision, createPending, isTerminal, type Channel, type Decision, type RiskTier, type Status } from "./policy.js";
 import { SecretBox } from "./crypto.js";
+import { mask } from "./privacy.js";
 import type { UserSettings } from "./settings.js";
 import { MemoryActionStore, type ActionStore, type AuditSink, type StoredAction } from "../db/stores.js";
 import type { ServerMessage } from "../api/messages.js";
@@ -45,7 +46,7 @@ export class ActionService {
     return JSON.parse(this.box.open(a.sealed, a.userId)) as { payload: unknown; readback: string };
   }
 
-  async decide(userId: string, actionId: string, channel: Channel, decision: Decision): Promise<ServerMessage[]> {
+  async decide(userId: string, actionId: string, channel: Channel, decision: Decision, transcript?: string): Promise<ServerMessage[]> {
     const cur = await this.store.get(userId, actionId);
     if (!cur) return [{ type: "error", code: "UNKNOWN_ACTION", message: "Aksi tidak ditemukan." }];
     if (isTerminal(cur.status)) return [{ type: "action.result", actionId, status: cur.status }];
@@ -54,7 +55,7 @@ export class ActionService {
     if (!(await this.store.transition(userId, next, cur.status))) {
       return [{ type: "action.result", actionId, status: (await this.store.get(userId, actionId))?.status ?? "UNKNOWN" }];
     }
-    await this.d.audit.append(userId, "approval.decision", `${actionId} channel=${channel} decision=${decision} status=${next.status}`, now, actionId);
+    await this.d.audit.append(userId, "approval.decision", `${actionId} channel=${channel} decision=${decision} status=${next.status}${transcript ? ` ucapan="${mask(transcript).masked}"` : ""}`, now, actionId);
 
     if (cur.status === "AWAITING_FINAL" && next.status === "AWAITING_FINAL" && channel === "voice") {
       return [{ type: "assistant.sentence", text: "Untuk menjalankan, ketuk tombol Setujui di layar. Ucapan saja tidak cukup." }];

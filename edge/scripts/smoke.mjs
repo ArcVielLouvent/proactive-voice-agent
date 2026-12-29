@@ -53,12 +53,20 @@ r = await call("POST", "/capture", { maskedText: "Bu Sari: tolong kirim notulen 
 out.push(`INFO ekstraksi pesan baru: HTTP ${r.status} ${r.ms} ms model=${r.json.modelId ?? "-"} usulan=${r.json.created?.length ?? 0} ${r.json.created?.[0]?.title ?? r.json.detail ?? ""}`);
 r = await call("POST", "/capture", { maskedText: "Budi: desainnya besok sore aku kirim ke kamu ya", kind: "notification", externalRef: `smoke2-${Date.now()}` });
 out.push(`INFO janji orang lain: model=${r.json.modelId ?? "-"} arah=${r.json.created?.[0]?.direction ?? "-"} ${r.json.created?.[0]?.title ?? r.json.detail ?? ""}`);
+r = await call("POST", "/command", { text: "batalkan acara presentasi ke klien" });
+out.push(`INFO batalkan acara: HTTP ${r.status} ${JSON.stringify(r.json.messages?.[0]?.readback ?? r.json.messages?.[0]?.text ?? r.json).slice(0, 160)}`);
 r = await call("GET", "/audit/verify");
 check("audit sah", r, r.json.ok === true, `entri=${r.json.entries}`);
 for (let i = 0; i < 3; i++) {
   r = await call("GET", "/tasks");
   check(`ulang tugas ${i + 1}`, r, r.json.tasks?.length >= 1);
 }
+
+// hapus akun uji: membuktikan penghapusan di server online dan tidak menumpuk data demo
+r = await call("DELETE", "/account", { confirm: "HAPUS" });
+check("hapus seluruh data akun", r, r.json.erased === true);
+r = await call("GET", "/tasks");
+check("data sudah kosong", r, r.json.tasks?.length === 0);
 
 console.log(out.join("\n"));
 console.log(`::notice title=smoke::${out.join("%0A")}`);

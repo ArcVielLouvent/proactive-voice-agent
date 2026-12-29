@@ -48,6 +48,7 @@ export interface CommitmentRepo {
   listOpenTasks(userId: string): Promise<OpenTask[]>;
   createTask(userId: string, t: NewTask): Promise<OpenTask>;
   completeTask(userId: string, taskId: string): Promise<boolean>;
+  deleteUser(userId: string): Promise<void>;
 }
 
 // ---------------------------------------------------------------- memori (uji dan mode demo)
@@ -109,6 +110,11 @@ export class InMemoryRepo implements CommitmentRepo {
     if (!t || this.owners.get(taskId)?.userId !== userId || t.status !== "OPEN") return false;
     t.status = "DONE";
     return true;
+  }
+  async deleteUser(userId: string) {
+    this.commitments = this.commitments.filter((c) => c.userId !== userId);
+    for (let i = this.tasks.length - 1; i >= 0; i--) if (this.owners.get(this.tasks[i]!.id)?.userId === userId) this.tasks.splice(i, 1);
+    for (const key of this.sources.keys()) if (key.startsWith(`${userId}|`)) this.sources.delete(key);
   }
 }
 
@@ -231,5 +237,8 @@ export class PgRepo implements CommitmentRepo {
   async completeTask(userId: string, taskId: string) {
     const r = await this.pool.query(`UPDATE tasks SET status='DONE' WHERE id::text=$1 AND user_id=$2 AND status='OPEN'`, [taskId, userId]);
     return (r.rowCount ?? 0) > 0;
+  }
+  async deleteUser(userId: string) {
+    await this.pool.query("DELETE FROM users WHERE id::text=$1", [userId]);
   }
 }

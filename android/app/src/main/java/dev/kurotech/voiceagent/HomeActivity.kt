@@ -430,7 +430,7 @@ class HomeActivity : Activity() {
         } else {
             content.add(text("Login Google belum aktif di server ini.", 13f, color = Palette.MUTED), top = 8)
         }
-        content.add(text("Noters membaca pengirim, subjek, cuplikan email, dan kalender. Tidak ada balasan atau acara yang dijalankan tanpa persetujuanmu.", 12f, color = Palette.MUTED), top = 10)
+        content.add(text("Noters membaca pengirim, subjek, cuplikan email, dan kalender; isi lengkap email hanya dibuka saat kamu minta dibacakan atau dibalas. Tidak ada balasan atau acara yang dijalankan tanpa persetujuanmu.", 12f, color = Palette.MUTED), top = 10)
     }
 
     private fun header(title: String, subtitle: String) {

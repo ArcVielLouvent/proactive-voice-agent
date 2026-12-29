@@ -73,3 +73,21 @@ describe.skipIf(!url)("Postgres: aksi, audit, saklar, dan tugas bertahan setelah
     expect(await accounts.isGoogleUser(id)).toBe(true);
   });
 });
+
+describe.skipIf(!url)("Postgres: hapus akun menghapus semua baris milik pengguna", () => {
+  it("komitmen, tugas, aksi, audit, dan data demo ikut terhapus", async () => {
+    const pool = new pg.Pool({ connectionString: url });
+    const svc = createServices({ TOKEN_ENC_KEY: "k".repeat(40) }, { pool });
+    const id = await svc.repo.createDemoUser("hapus");
+    await svc.repo.createTask(id, { title: "t" });
+    await svc.demoMail.add({ id: "m", channel: "gmail", senderName: "a", senderAddress: "a@b.example", snippet: "x" }, id);
+    await svc.settings.update(id, { voiceEnabled: false });
+    await svc.audit.append(id, "uji", "x", Date.now());
+    await svc.erase(id);
+    for (const t of ["tasks", "demo_mail", "audit_logs"]) {
+      expect((await pool.query(`SELECT count(*)::int AS n FROM ${t} WHERE user_id=$1`, [id])).rows[0].n).toBe(0);
+    }
+    expect((await pool.query("SELECT count(*)::int AS n FROM users WHERE id=$1", [id])).rows[0].n).toBe(0);
+    await pool.end();
+  });
+});

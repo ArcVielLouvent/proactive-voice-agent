@@ -40,4 +40,14 @@ export class GoogleCalendarGateway implements CalendarGateway {
     if (!r?.id) throw new Error("Calendar tidak mengonfirmasi acara");
     return { id: r.id };
   }
+  async updateEvent(userId: string, id: string, when: { start: Date; end: Date }) {
+    const r = await this.auth.call(userId, `${BASE}/${encodeURIComponent(id)}?sendUpdates=all`, {
+      method: "PATCH", body: JSON.stringify({ start: { dateTime: when.start.toISOString() }, end: { dateTime: when.end.toISOString() } }),
+    });
+    if (!r) throw new Error("acara tidak ditemukan");
+  }
+  async deleteEvent(userId: string, id: string) {
+    const r = await this.auth.call(userId, `${BASE}/${encodeURIComponent(id)}?sendUpdates=all`, { method: "DELETE" });
+    if (!r) throw new Error("acara tidak ditemukan");
+  }
 }

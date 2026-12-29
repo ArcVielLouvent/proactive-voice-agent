@@ -7,7 +7,7 @@ import { FeatureDisabledError } from "../core/settings.js";
 import { isDemoProfile, listProfiles, seedDemo } from "../demo/demoService.js";
 import { RateLimiter, bearer, issueToken, verifyToken, type Claims } from "../core/auth.js";
 import { PARAMS } from "../core/params.js";
-import { buildBriefing } from "../core/briefing.js";
+import { buildBriefing, heldTitles } from "../core/briefing.js";
 import { adviseRequest, planDay } from "../core/planner.js";
 import { TZ_OFFSET, addDays, atLocal, isTimeZone, localDate, type TimeZone } from "../core/time.js";
 import type { Services } from "../services.js";
@@ -40,7 +40,10 @@ const ReplyBody = z.object({
   bcc: z.array(z.string().max(320)).max(20).optional(),
   replyAll: z.boolean().optional(),
 });
-const ActionDecision = z.object({ channel: z.enum(["voice", "popup"]), decision: z.enum(["approve", "reject", "modify", "ambiguous"]) });
+const ActionDecision = z.object({
+  channel: z.enum(["voice", "popup"]), decision: z.enum(["approve", "reject", "modify", "ambiguous"]),
+  transcript: z.string().max(500).optional(),
+});
 const SettingsBody = z.object({
   voiceEnabled: z.boolean(), replyDraftingEnabled: z.boolean(),
   timezone: z.custom<TimeZone>(isTimeZone),
@@ -171,7 +174,8 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
   app.get("/briefing", authed(async (userId, _req, reply) => {
     try {
       const { s, events, tasks } = await context(userId, now(), 1);
-      return buildBriefing(now(), events, tasks, s);
+      const held = heldTitles(await svc.reminders.listHeld(userId, new Date(+now() - 86_400_000)), events);
+      return buildBriefing(now(), events, tasks, s, { held });
     } catch { return reply.code(502).send({ error: "kalender tidak dapat dibaca" }); }
   }));
   app.get("/plan", authed(async (userId, req, reply) => {
@@ -216,7 +220,7 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
   app.post("/actions/:id/decision", authed(async (userId, req, reply) => {
     const body = ActionDecision.safeParse(req.body);
     if (!body.success) return invalid(reply);
-    return { messages: await svc.actions.decide(userId, (req.params as { id: string }).id, body.data.channel, body.data.decision) };
+    return { messages: await svc.actions.decide(userId, (req.params as { id: string }).id, body.data.channel, body.data.decision, body.data.transcript) };
   }));
 
   // ---------------------------------------------------------- pengaturan, perangkat, audit
@@ -233,6 +237,12 @@ export async function buildApp(svc: Services, opts: AppOptions = {}): Promise<Fa
     if (!b.success) return invalid(reply);
     await svc.accounts.addDevice(userId, b.data.fcmToken);
     return { ok: true };
+  }));
+  app.delete("/account", authed(async (userId, req, reply) => {
+    // kata konfirmasi mencegah penghapusan tak sengaja
+    if ((req.body as { confirm?: unknown } | null)?.confirm !== "HAPUS") return reply.code(400).send({ error: 'kirim {"confirm":"HAPUS"} untuk menghapus seluruh data' });
+    await svc.erase(userId);
+    return { erased: true };
   }));
   app.get("/audit/verify", authed(async (userId) => svc.audit.verify(userId)));
 
