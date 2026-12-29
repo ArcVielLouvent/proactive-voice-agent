@@ -14,8 +14,8 @@ android {
         applicationId = "dev.kurotech.voiceagent"
         minSdk = 26 // nilai awal usulan (SRS Lampiran A); diverifikasi di HP target
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
     buildFeatures { buildConfig = true }
