@@ -1,6 +1,7 @@
 import { httpFetch } from "./core/http.js";
 import pg from "pg";
 import { PgDemoCalendar, PgDemoMail } from "./db/demoStores.js";
+import { InMemoryReminderStore, PgReminderStore, type ReminderStore } from "./worker/reminderStore.js";
 import { randomBytes } from "node:crypto";
 import { PgRepo, InMemoryRepo, type CommitmentRepo } from "./db/repo.js";
 import { MemoryAccountStore, MemoryActionStore, MemoryAuditStore, MemorySettingsStore, PgAccountStore, PgActionStore, PgAuditStore, PgSettingsStore, type AccountStore, type AuditStore, type SettingsStore } from "./db/stores.js";
@@ -31,6 +32,9 @@ export interface Services {
   settings: SettingsStore;
   audit: AuditStore;
   accounts: AccountStore;
+  reminders: ReminderStore;
+  /** hapus seluruh data pengguna (NFR-PRV-04) */
+  erase: (userId: string) => Promise<void>;
   google?: GoogleAuth;
 }
 
@@ -69,12 +73,22 @@ export function createServices(env: Env, opts: { pool?: pg.Pool; now?: () => Dat
   const demoCalendar = pool ? new PgDemoCalendar(pool) : new FakeCalendarGateway();
   const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
     ? new GoogleAuth({ clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }, accounts, box) : undefined;
-  const mail = routed<MailGateway>(accounts, google && new GmailGateway(google), demoMail, ["getMessage", "send", "listRecent"]);
-  const calendar = routed<CalendarGateway>(accounts, google && new GoogleCalendarGateway(google), demoCalendar, ["listEvents", "createEvent"]);
+  const mail = routed<MailGateway>(accounts, google && new GmailGateway(google), demoMail, ["getMessage", "getBody", "send", "listRecent"]);
+  const calendar = routed<CalendarGateway>(accounts, google && new GoogleCalendarGateway(google), demoCalendar, ["listEvents", "createEvent", "updateEvent", "deleteEvent"]);
 
   const getSettings = (u: string) => settings.get(u);
   const actions = new ActionService({ audit, box, settings: getSettings, now: () => now().getTime(), store: pool ? new PgActionStore(pool) : new MemoryActionStore() });
   const replies = new ReplyService({ mail, actions, settings: getSettings });
-  const orchestrator = new Orchestrator({ router, repo, mail, calendar, replies, actions, settings: getSettings, now });
-  return { authSecret, repo, router, mail, calendar, demoMail, demoCalendar, actions, replies, orchestrator, settings, audit, accounts, ...(google ? { google } : {}) };
+  const reminders: ReminderStore = pool ? new PgReminderStore(pool) : new InMemoryReminderStore();
+  const orchestrator = new Orchestrator({ router, repo, mail, calendar, replies, actions, reminders, settings: getSettings, now });
+  const erase = async (userId: string) => {
+    if (google && (await accounts.get(userId))) await google.disconnect(userId);
+    // di Postgres semua tabel terkait terhapus berantai dari baris pengguna
+    if (pool) await pool.query("DELETE FROM users WHERE id::text=$1", [userId]);
+    else {
+      await repo.deleteUser(userId);
+      await accounts.unlink(userId);
+    }
+  };
+  return { reminders, erase, authSecret, repo, router, mail, calendar, demoMail, demoCalendar, actions, replies, orchestrator, settings, audit, accounts, ...(google ? { google } : {}) };
 }

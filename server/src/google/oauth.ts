@@ -98,6 +98,7 @@ export class GoogleAuth {
       signal: AbortSignal.timeout(15_000),
     });
     if (res.status === 404) return null;
+    if (res.status === 204) return {}; // hapus berhasil tanpa isi
     if (!res.ok) throw new GoogleError(res.status, "Google API");
     return res.json();
   }

@@ -11,6 +11,8 @@ export interface ReminderStore {
   /** pengingat yang waktu picunya sudah lewat dan belum dikirim */
   due(now: Date): Promise<StoredReminder[]>;
   setStatus(id: string, status: ReminderStatus | "SENT"): Promise<void>;
+  /** pengingat yang ditahan sejak `since`, untuk disebut di Daily Briefing (FR-PRO-06) */
+  listHeld(userId: string, since: Date): Promise<StoredReminder[]>;
 }
 
 const ACTIVE: ReminderStatus[] = ["SCHEDULED", "SHIFTED"];
@@ -27,6 +29,7 @@ export class InMemoryReminderStore implements ReminderStore {
     for (const r of items) this.rows.push({ ...r, id: `rem-${++this.n}`, userId, state: r.status });
   }
   async cancel(ids: string[]) { for (const r of this.rows) if (ids.includes(r.id)) r.state = "CANCELLED"; }
+  async listHeld(userId: string, since: Date) { return this.rows.filter((r) => r.userId === userId && r.state === "HELD" && r.fireAt >= since); }
   async due(now: Date) { return this.rows.filter((r) => ACTIVE.includes(r.state as ReminderStatus) && r.fireAt <= now); }
   async setStatus(id: string, status: ReminderStatus | "SENT") { const r = this.rows.find((x) => x.id === id); if (r) r.state = status; }
 }
@@ -50,6 +53,10 @@ export class PgReminderStore implements ReminderStore {
     }
   }
   async cancel(ids: string[]) { if (ids.length) await this.pool.query(`UPDATE reminders SET status='CANCELLED' WHERE id = ANY($1::uuid[])`, [ids]); }
+  async listHeld(userId: string, since: Date) {
+    const r = await this.pool.query(`SELECT * FROM reminders WHERE user_id::text=$1 AND status='HELD' AND fire_at >= $2 ORDER BY fire_at`, [userId, since]);
+    return r.rows.map(this.map);
+  }
   async due(now: Date) {
     const r = await this.pool.query(`SELECT * FROM reminders WHERE status = ANY($1) AND fire_at <= $2 ORDER BY fire_at`, [ACTIVE, now]);
     return r.rows.map(this.map);

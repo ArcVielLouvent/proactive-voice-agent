@@ -3,12 +3,13 @@ import type { ModelRouter } from "./router.js";
 import { parseModelJson } from "./extract.js";
 import { mask } from "./privacy.js";
 import type { ActionService } from "./actions.js";
-import type { CalendarGateway } from "./calendar.js";
+import type { CalEvent, CalendarGateway } from "./calendar.js";
 import type { MailGateway, MailSummary } from "./mail.js";
 import { RecipientBlockedError, draftReply, type ReplyService } from "./reply.js";
 import { FeatureDisabledError, type UserSettings } from "./settings.js";
 import { adviseRequest, findConflicts, planDay } from "./planner.js";
-import { buildBriefing } from "./briefing.js";
+import { buildBriefing, heldTitles } from "./briefing.js";
+import type { ReminderStore } from "../worker/reminderStore.js";
 import { buildDigest } from "./digest.js";
 import { PARAMS } from "./params.js";
 import { TZ_OFFSET, addDays, atLocal, clock, humanDate, localDate, tzLabel } from "./time.js";
@@ -31,6 +32,8 @@ export const ToolCall = z.discriminatedUnion("tool", [
   z.object({ tool: z.literal("plan_day"), date: date.optional() }),
   z.object({ tool: z.literal("add_task"), title: z.string().min(1).max(200), dueIso: iso.optional(), estimateMinutes: z.number().int().min(1).max(1440).optional(), priority: z.number().int().min(1).max(3).optional() }),
   z.object({ tool: z.literal("create_event"), title: z.string().min(1).max(200), startIso: iso, durationMinutes: z.number().int().min(5).max(1440), attendees: z.array(z.string().email()).max(20).optional() }),
+  z.object({ tool: z.literal("move_event"), title: z.string().min(1).max(200), startIso: iso, durationMinutes: z.number().int().min(5).max(1440).optional() }),
+  z.object({ tool: z.literal("cancel_event"), title: z.string().min(1).max(200), date: date.optional() }),
   z.object({ tool: z.literal("reply"), sender: z.string().min(1).max(120), intent: z.string().min(1).max(1000) }),
   z.object({ tool: z.literal("end_session") }),
   z.object({ tool: z.literal("ask"), question: z.string().min(1).max(300) }),
@@ -44,6 +47,7 @@ const SYSTEM = [
   "email_digest; email_detail{sender}; list_commitments{direction?: saya|mereka} (janji dan utang tugas, BUKAN jadwal kalender);",
   "advice{estimateMinutes,dueIso} (pengguna bertanya sanggup atau sebaiknya menerima permintaan baru); plan_day{date?};",
   "add_task{title,dueIso?,estimateMinutes?,priority? 1 tinggi 3 rendah}; create_event{title,startIso,durationMinutes,attendees? (email)};",
+  "move_event{title,startIso,durationMinutes?} (pindahkan atau ubah jam acara yang sudah ada); cancel_event{title,date?} (batalkan atau hapus acara);",
   "reply{sender,intent}; end_session (pengguna menutup percakapan, frasa apa pun); ask{question}.",
   "date berformat YYYY-MM-DD, dueIso dan startIso ISO 8601 dengan offset zona pengguna.",
   "Jika informasi wajib tidak ada atau maksud tidak jelas, pakai ask. Jangan mengarang tanggal, durasi, atau penerima.",
@@ -57,6 +61,7 @@ export interface OrchestratorDeps {
   calendar: CalendarGateway;
   replies: ReplyService;
   actions: ActionService;
+  reminders?: ReminderStore;
   settings: (userId: string) => UserSettings | Promise<UserSettings>;
   now?: () => Date;
 }
@@ -71,6 +76,11 @@ export class Orchestrator {
       const p = raw as { title: string; dueIso?: string; estimateMinutes?: number; priority?: number };
       await d.repo.createTask(userId, { title: p.title, ...(p.dueIso ? { dueAt: new Date(p.dueIso) } : {}), ...(p.estimateMinutes ? { estMinutes: p.estimateMinutes } : {}), ...(p.priority ? { priority: p.priority } : {}) });
     });
+    d.actions.register("move_event", async (userId, raw) => {
+      const p = raw as { id: string; start: string; end: string };
+      await d.calendar.updateEvent(userId, p.id, { start: new Date(p.start), end: new Date(p.end) });
+    });
+    d.actions.register("cancel_event", async (userId, raw) => d.calendar.deleteEvent(userId, (raw as { id: string }).id));
     d.actions.register("create_events", async (userId, raw) => {
       const list = (raw as { events: { title: string; start: string; end: string; attendees?: string[] }[] }).events;
       for (const e of list) await d.calendar.createEvent(userId, { title: e.title, start: new Date(e.start), end: new Date(e.end), ...(e.attendees?.length ? { attendees: e.attendees } : {}) });
@@ -110,6 +120,21 @@ export class Orchestrator {
     }
   }
 
+  /** Acara yang cocok dalam 30 hari ke depan; tidak pernah menebak bila lebih dari satu. */
+  private async findEvent(userId: string, title: string, now: Date, off: number, day?: string): Promise<CalEvent | string> {
+    const from = day ? atLocal(day, 0, off) : now;
+    const to = day ? atLocal(addDays(day, 1), 0, off) : new Date(+now + 30 * 86_400_000);
+    const q = title.toLowerCase();
+    const hits = (await this.d.calendar.listEvents(userId, from, to)).filter((e) => e.title.toLowerCase().includes(q) && e.end > now);
+    if (!hits.length) return `Saya tidak menemukan acara "${title}" yang akan datang.`;
+    const when = (e: CalEvent) => `${humanDate(localDate(e.start, off))} pukul ${clock(e.start, off)}`;
+    if (hits.length > 1) return `Ada beberapa acara yang cocok: ${hits.slice(0, 4).map((e) => `${e.title} ${when(e)}`).join("; ")}. Yang mana?`;
+    const e = hits[0]!;
+    // mengubah rapat orang lain bukan wewenang pengguna
+    if (!e.isHost && e.attendeeCount > 0) return `Anda bukan penyelenggara "${e.title}", jadi tidak saya ubah. Mau saya bantu menghubungi penyelenggaranya?`;
+    return e;
+  }
+
   private async findSender(userId: string, query: string): Promise<MailSummary | string> {
     const q = query.toLowerCase();
     const hits = (await this.d.mail.listRecent(userId))
@@ -133,7 +158,9 @@ export class Orchestrator {
       case "ask": return [say(call.question)];
       case "end_session": return [say("Baik, saya tetap berjaga di latar belakang."), { type: "state.change", state: "idle" }];
       case "briefing": {
-        const b = buildBriefing(now, await dayRange(today), await d.repo.listOpenTasks(userId), s);
+        const events = await dayRange(today);
+        const held = d.reminders ? heldTitles(await d.reminders.listHeld(userId, new Date(+now - 86_400_000)), events) : [];
+        const b = buildBriefing(now, events, await d.repo.listOpenTasks(userId), s, { held });
         return [say(b.spoken), { type: "capacity.update", ring: b.capacity.ring }, more()];
       }
       case "schedule": {
@@ -150,7 +177,9 @@ export class Orchestrator {
       case "email_detail": {
         const m = await this.findSender(userId, call.sender);
         if (typeof m === "string") return [say(m)];
-        return [say(`Dari ${m.senderName}, subjek ${m.subject ?? "(tanpa subjek)"}: ${m.snippet}`), more()];
+        const full = (await d.mail.getBody(userId, m.id)) || m.snippet;
+        const text = full.length > 700 ? `${full.slice(0, 700).trimEnd()}… (dipotong)` : full;
+        return [say(`Dari ${m.senderName}, subjek ${m.subject ?? "(tanpa subjek)"}: ${text}`), more()];
       }
       case "list_commitments": {
         const items = await d.repo.list(userId, { status: "ACTIVE", ...(call.direction ? { direction: call.direction } : {}) });
@@ -196,10 +225,28 @@ export class Orchestrator {
         // mengundang orang lain berdampak ke pihak lain: butuh konfirmasi akhir (R3)
         return [await d.actions.propose({ userId, tool: "create_events", tier: call.attendees?.length ? "R3" : "R2", readback, payload: { events: [{ title: call.title, start: start.toISOString(), end: end.toISOString(), ...(call.attendees ? { attendees: call.attendees } : {}) }] } })];
       }
+      case "move_event": {
+        const e = await this.findEvent(userId, call.title, now, off);
+        if (typeof e === "string") return [say(e)];
+        const start = new Date(call.startIso);
+        if (start <= now) return [say("Waktunya sudah lewat. Mau dipindah ke kapan?")];
+        const end = new Date(+start + (call.durationMinutes ? call.durationMinutes * 60_000 : +e.end - +e.start));
+        const clash = (await d.calendar.listEvents(userId, start, end)).filter((x) => x.busy && x.id !== e.id);
+        const warn = clash.length ? ` Perhatian: bentrok dengan ${clash.map((x) => x.title).join(", ")}.` : "";
+        const readback = `Pindahkan "${e.title}" dari ${humanDate(localDate(e.start, off))} ${clock(e.start, off)} ke ${humanDate(localDate(start, off))} pukul ${clock(start, off)} sampai ${clock(end, off)}?${e.attendeeCount ? " Peserta akan diberi tahu." : ""}${warn}`;
+        return [await d.actions.propose({ userId, tool: "move_event", tier: e.attendeeCount ? "R3" : "R2", readback, payload: { id: e.id, start: start.toISOString(), end: end.toISOString() } })];
+      }
+      case "cancel_event": {
+        const e = await this.findEvent(userId, call.title, now, off, call.date);
+        if (typeof e === "string") return [say(e)];
+        const readback = `Hapus acara "${e.title}" ${humanDate(localDate(e.start, off))} pukul ${clock(e.start, off)}?${e.attendeeCount ? " Peserta akan diberi tahu pembatalannya." : ""}`;
+        return [await d.actions.propose({ userId, tool: "cancel_event", tier: e.attendeeCount ? "R3" : "R2", readback, payload: { id: e.id } })];
+      }
       case "reply": {
         const m = await this.findSender(userId, call.sender);
         if (typeof m === "string") return [say(m)];
-        const body = await draftReply(d.router, mask(m.snippet).masked, mask(call.intent).masked);
+        const original = ((await d.mail.getBody(userId, m.id)) || m.snippet).slice(0, 2000);
+        const body = await draftReply(d.router, mask(original).masked, mask(call.intent).masked);
         // token samaran yang tersisa tidak boleh terkirim ke orang lain
         if (/\[(EMAIL|TELEPON|REKENING|KARTU|NIK)_\d+\]/.test(body)) return [say("Draf memuat data yang disamarkan. Sebutkan isi balasannya secara lengkap, ya.")];
         return [await d.replies.propose({ userId, sourceMessageId: m.id, body })];

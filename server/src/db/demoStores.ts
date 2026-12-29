@@ -22,6 +22,7 @@ export class PgDemoMail implements MailGateway {
     return r.rows.map((x) => ({ ...(x.payload as SourceMessage), important: false, receivedAt: new Date(x.created_at) }))
       .filter((m) => m.channel === "gmail");
   }
+  async getBody(userId: string, id: string) { return (await this.getMessage(userId, id))?.snippet ?? null; }
   /** akun demo tidak mengirim apa pun ke luar */
   async send(_userId: string, mail: OutgoingMail) {
     this.sent.push(mail);
@@ -47,5 +48,14 @@ export class PgDemoCalendar implements CalendarGateway {
     const id = `evt-${crypto.randomUUID()}`;
     await this.add(userId, { id, title: e.title, start: e.start, end: e.end, isHost: true, attendeeCount: e.attendees?.length ?? 0, hasConference: false, hasDescription: false, hasDocs: false, busy: true });
     return { id };
+  }
+  async updateEvent(userId: string, id: string, when: { start: Date; end: Date }) {
+    const r = await this.pool.query(`UPDATE demo_events SET payload = payload || $3::jsonb WHERE user_id::text=$1 AND id=$2`,
+      [userId, id, JSON.stringify(when)]);
+    if (!r.rowCount) throw new Error("acara tidak ditemukan");
+  }
+  async deleteEvent(userId: string, id: string) {
+    const r = await this.pool.query(`DELETE FROM demo_events WHERE user_id::text=$1 AND id=$2`, [userId, id]);
+    if (!r.rowCount) throw new Error("acara tidak ditemukan");
   }
 }

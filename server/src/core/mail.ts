@@ -14,6 +14,8 @@ export interface MailSummary extends SourceMessage {
 export interface MailGateway {
   /** email masuk terbaru, untuk digest dan untuk mencari pesan asal dari nama pengirim */
   listRecent(userId: string): Promise<MailSummary[]>;
+  /** isi lengkap, hanya diambil saat pengguna meminta dibacakan atau dibalas (FR-MAIL-06) */
+  getBody(userId: string, messageId: string): Promise<string | null>;
   getMessage(userId: string, messageId: string): Promise<SourceMessage | null>;
   send(userId: string, mail: OutgoingMail): Promise<{ id: string }>;
 }
@@ -28,6 +30,7 @@ export class FakeMailGateway implements MailGateway {
     if (!userId) { this.messages[m.id] = m; return; }
     this.owned.set(userId, (this.owned.get(userId) ?? new Map()).set(m.id, m));
   }
+  async getBody(userId: string, id: string) { return (await this.getMessage(userId, id))?.snippet ?? null; }
   async getMessage(userId: string, id: string) { return this.owned.get(userId)?.get(id) ?? this.messages[id] ?? null; }
   async listRecent(userId: string): Promise<MailSummary[]> {
     return [...Object.values(this.messages), ...(this.owned.get(userId)?.values() ?? [])]

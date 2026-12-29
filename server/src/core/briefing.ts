@@ -41,3 +41,8 @@ export function buildBriefing(now: Date, events: CalEvent[], tasks: PlanTask[], 
     conflicts, dueTasks, capacity,
   };
 }
+
+/** Judul acara yang pengingatnya ditahan dalam 24 jam terakhir. */
+export function heldTitles(held: { eventId: string }[], events: CalEvent[]): string[] {
+  return [...new Set(held.map((h) => events.find((e) => e.id === h.eventId)?.title).filter((t): t is string => !!t))];
+}

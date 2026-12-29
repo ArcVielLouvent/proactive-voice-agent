@@ -33,6 +33,25 @@ export function buildMime(mail: OutgoingMail, messageId?: string): string {
   return lines.join("\r\n");
 }
 
+export interface MimePart { mimeType?: string; body?: { data?: string }; parts?: MimePart[] }
+
+/** Teks biasa bila ada; bila hanya HTML, tag dibuang. Lampiran tidak dibaca. */
+export function textFromPayload(payload: MimePart | undefined): string {
+  const find = (p: MimePart | undefined, type: string): string | null => {
+    if (!p) return null;
+    if (p.mimeType === type && p.body?.data) return Buffer.from(p.body.data, "base64url").toString("utf8");
+    for (const child of p.parts ?? []) {
+      const hit = find(child, type);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const plain = find(payload, "text/plain");
+  if (plain) return plain.trim();
+  const html = find(payload, "text/html") ?? "";
+  return decodeEntities(html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+}
+
 export class GmailGateway implements MailGateway {
   constructor(private auth: GoogleAuth) {}
 
@@ -59,6 +78,11 @@ export class GmailGateway implements MailGateway {
   async getMessage(userId: string, messageId: string) {
     const m = await this.raw(userId, messageId);
     return m ? this.toSummary(m) : null;
+  }
+
+  async getBody(userId: string, messageId: string) {
+    const m = (await this.auth.call(userId, `${BASE}/messages/${encodeURIComponent(messageId)}?format=full`)) as (GmailMessage & { payload?: MimePart }) | null;
+    return m ? textFromPayload(m.payload) || decodeEntities(m.snippet ?? "") : null;
   }
 
   async listRecent(userId: string): Promise<MailSummary[]> {

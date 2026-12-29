@@ -21,9 +21,10 @@ Semua rute data memakai header `Authorization: Bearer <token>`. Token didapat da
 | POST /advice | `{estimateMinutes, dueIso}` | `{decision, balanceBefore, balanceAfter, ringAfter, reasons, alternativeDate?, period}` |
 | POST /command | `{text}` | `{messages}` (butuh kunci model; tanpa kunci mengembalikan error COMMAND_FAILED) |
 | POST /replies/propose | `{sourceMessageId, body, to?, cc?, bcc?, replyAll?}` | pesan `approval.request` |
-| POST /actions/:id/decision | `{channel: voice/popup, decision: approve/reject/modify/ambiguous}` | `{messages}` |
+| POST /actions/:id/decision | `{channel: voice/popup, decision: approve/reject/modify/ambiguous, transcript?}` | `{messages}` |
 | GET /settings, PUT /settings | `{voiceEnabled?, replyDraftingEnabled?, timezone?, dayStartMin?, dayEndMin?}` | pengaturan |
 | POST /devices | `{fcmToken}` | `{ok}` |
+| DELETE /account | `{confirm: "HAPUS"}` | `{erased}`; seluruh data pengguna dihapus dan izin Google dicabut |
 | GET /audit/verify | | `{ok, entries, brokenAt?}` |
 
 ## Pesan dari server
