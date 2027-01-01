@@ -68,6 +68,10 @@ class HomeActivity : Activity() {
     private lateinit var nav: LinearLayout
 
     private var tab = Tab.BERANDA
+    private var voice: Voice? = null
+    private lateinit var mic: android.widget.Button
+    private var pending: ServerMsg.ApprovalRequest? = null
+    private var sheetOpen: Dialog? = null
     private var shownTab: Tab? = null
     private var session: DemoSession? = null
     private var commitments: List<Commitment> = emptyList()
@@ -90,9 +94,16 @@ class HomeActivity : Activity() {
         scroll = ScrollView(this).apply { addView(content) }
         composer = row().apply { setPadding(dp(16), dp(8), dp(16), dp(8)) }
         buildComposer()
+        mic = button(VoiceState.IDLE.label) {}
+        voice = Voice(this, { state, partial ->
+            mic.text = if (partial.isBlank()) state.label else partial
+            mic.background = shape(when (state) { VoiceState.LISTENING -> Palette.DANGER_TEXT; VoiceState.SPEAKING -> Palette.INK; else -> Palette.PEN }, 28)
+            mic.animate().scaleX(if (state == VoiceState.LISTENING) 1.03f else 1f).setDuration(200).start()
+        }, ::heard)
         nav = row().apply { setBackgroundColor(Palette.SURFACE); setPadding(dp(8), dp(6), dp(8), dp(6)) }
         setContentView(column().apply {
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            add(mic.also { it.setOnClickListener { talk() } })
             add(composer)
             add(nav)
         })
@@ -136,7 +147,10 @@ class HomeActivity : Activity() {
             runOnUiThread {
                 if (!quiet) setBusy(false)
                 val r = value
-                if (r != null) done(r.getOrThrow()) else if (!quiet) toast(failure ?: "Gagal.")
+                if (r != null) done(r.getOrThrow()) else if (!quiet) {
+                    toast(failure ?: "Gagal.")
+                    voice?.let { if (it.active) it.speak(failure ?: "Gagal.") }
+                }
             }
         }.start()
     }
@@ -234,6 +248,36 @@ class HomeActivity : Activity() {
         render()
     }
 
+    // ------------------------------------------------------------------ suara
+    private fun talk() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+        } else voice?.toggle()
+    }
+
+    private fun heard(words: String) {
+        val r = pending ?: return send(words)
+        val w = words.lowercase()
+        val no = Regex("\\b(tolak|batal|jangan|tidak)\\b").containsMatchIn(w)
+        val yes = Regex("\\b(setuju|setujui|lanjutkan)\\b").containsMatchIn(w)
+        when {
+            no -> answer(r, "voice", "reject")
+            !yes -> voice?.speak("Ucapkan setuju atau tolak.")
+            r.readback.startsWith("Konfirmasi akhir") -> voice?.speak("Konfirmasi akhir harus diketuk di layar.")
+            else -> answer(r, "voice", "approve")
+        }
+    }
+
+    private fun answer(r: ServerMsg.ApprovalRequest, channel: String, decision: String) {
+        pending = null
+        sheetOpen?.dismiss()
+        bg({ api().decideAction(r.actionId, channel, decision) }) { handle(it); refresh() }
+    }
+
+    override fun onPause() { super.onPause(); voice?.stop() }
+
+    override fun onDestroy() { voice?.release(); super.onDestroy() }
+
     // ------------------------------------------------------------------ aksi
     private fun refresh() {
         bg({ api().commitments() to api().overview() }, quiet = true) { (list, today) ->
@@ -277,6 +321,7 @@ class HomeActivity : Activity() {
         bg({ api().overview() }) {
             overview = it
             note(Who.AGENT, it.spoken)
+            if (AgentSettings(store).voiceEnabled) voice?.speak(it.spoken)
             render()
             val (dialog, sheet) = bottomSheet()
             sheet.add(text("Ringkasan hari ini", 21f, Weight.EXTRABOLD, Palette.INK))
@@ -320,6 +365,15 @@ class HomeActivity : Activity() {
             }
             is ServerMsg.Unknown -> Unit
         }
+        val spoken = msgs.mapNotNull {
+            when (it) {
+                is ServerMsg.ApprovalRequest -> it.readback + ". Setuju atau tolak?"
+                is ServerMsg.Sentence -> it.text
+                is ServerMsg.Error -> it.message
+                else -> null
+            }
+        }.joinToString(" ")
+        voice?.let { if (it.active) it.speak(spoken.ifBlank { "Selesai." }) }
         render()
     }
 
@@ -336,11 +390,12 @@ class HomeActivity : Activity() {
         sheet.add(text(if (final) "Konfirmasi akhir" else "Perlu persetujuanmu", 21f, Weight.EXTRABOLD, Palette.INK), top = 10)
         sheet.add(text(r.readback.removePrefix("Konfirmasi akhir: "), 15f), top = 10)
         fun choose(label: String, kind: Kind, decision: String) = button(label, kind) {
-            dialog.dismiss()
-            bg({ api().decideAction(r.actionId, "popup", decision) }) { handle(it); refresh() }
+            answer(r, "popup", decision)
         }
         sheet.add(actions(choose("Tolak", Kind.SECONDARY, "reject"), choose(if (final) "Setujui dan jalankan" else "Setujui", Kind.PRIMARY, "approve")), top = 20)
         dialog.setCancelable(false)
+        pending = r
+        sheetOpen = dialog
         show(dialog, sheet)
     }
 
@@ -377,6 +432,12 @@ class HomeActivity : Activity() {
                 Tab.ATUR -> settings()
             }
             buildNav()
+        }
+        mic.visibility = if (inside && AgentSettings(store).voiceEnabled && tab != Tab.ATUR) View.VISIBLE else View.GONE
+        if (shownTab != tab) for (i in 0 until content.childCount) content.getChildAt(i).apply {
+            alpha = 0f
+            translationY = dp(16).toFloat()
+            animate().alpha(1f).translationY(0f).setStartDelay(i * 35L).setDuration(220).start()
         }
         val toBottom = inside && tab == Tab.TANYA
         shownTab = tab
